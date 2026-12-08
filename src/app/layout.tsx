@@ -34,12 +34,18 @@ export const viewport: Viewport = {
 // before the first paint, avoids a flash of the wrong colors. Reading it on the server would make every page dynamic.
 const themeScript = `try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)/);if(m)document.documentElement.dataset.theme=m[1]}catch(e){}`;
 
+// ST-07 / ST-08 (2026-12-08): <html data-kbd> while the keyboard is in use (from a Tab press until the next mouse, touch or
+// pen press). globals.css adds scroll padding only then, so Tab focus never hides under the sticky header or the phone's
+// round + button, while taps, clicks, #anchor links and the phone keyboard scroll exactly as before.
+const keyboardScript = `addEventListener("keydown",function(e){if(e.key==="Tab")document.documentElement.setAttribute("data-kbd","")},true);addEventListener("pointerdown",function(){document.documentElement.removeAttribute("data-kbd")},true)`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    // suppressHydrationWarning: the theme script may add data-theme before React hydrates.
+    // suppressHydrationWarning: the theme script may add data-theme (and the keyboard script data-kbd) before React hydrates.
     <html lang="en" className={`${geistSans.variable} h-full antialiased`} suppressHydrationWarning>
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
+        <script dangerouslySetInnerHTML={{ __html: keyboardScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>

@@ -123,3 +123,10 @@ body {
    teal, 1.07:1). :focus-visible only, so clicks and taps show nothing new. The light demo banner keeps the browser's
    ring (white would vanish on its pale amber). */
 header :focus-visible:not([data-demo-banner] *) { outline: 2px solid #fff; outline-offset: 2px }
+
+/* ST-07 / ST-08 (2026-12-08): while the keyboard is in use (data-kbd, set by layout.tsx), scrolling to a focused item
+   leaves room for the sticky header (3.5rem; up to about 8rem with the demo banner on a narrow laptop) and, on phones,
+   the round + button (68px + 1.25rem). Mouse and touch scrolling are untouched: data-kbd is cleared on any press. */
+html[data-kbd] { scroll-padding-top: 4.5rem }
+html[data-kbd]:has([data-demo-banner]) { scroll-padding-top: 8.5rem }
+@media (width < 40rem) { html[data-kbd] { scroll-padding-bottom: 6rem } }
