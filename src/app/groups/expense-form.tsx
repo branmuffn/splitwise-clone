@@ -295,8 +295,10 @@ export function ExpenseForm({
                 </label>
                 {splitType !== "equal" && !itemized && (
                   <span className="flex items-center gap-1.5">
+                    {/* ST-28: the unit (%, share(s) or the currency) is read with the field. */}
                     <Input
                       id={`value_${m.id}`}
+                      aria-describedby={`unit_${m.id}`}
                       name={`value_${m.id}`}
                       inputMode="decimal"
                       placeholder="0"
@@ -304,7 +306,7 @@ export function ExpenseForm({
                       onChange={(e) => setValues({ ...values, [m.id]: e.target.value })}
                       className="w-24 py-1.5 text-right"
                     />
-                    <span className="w-14 text-xs text-gray-500">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>
+                    <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>
                   </span>
                 )}
                 <span className={`w-20 shrink-0 text-right text-sm tabular-nums ${share ? "text-gray-800" : "text-gray-400"}`}>

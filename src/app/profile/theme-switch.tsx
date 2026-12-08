@@ -34,13 +34,14 @@ function applyTheme(t: Theme) {
 export function ThemeSwitch() {
   const theme = useSyncExternalStore(subscribe, readTheme, () => "auto" as Theme);
   return (
-    <div role="radiogroup" aria-label="Appearance" className="inline-flex rounded-lg bg-gray-100 p-1 text-sm" data-theme-switch>
+    // ST-26 (2026-12-08): radios promise arrow keys, which these buttons don't have. Toggle buttons (aria-pressed) in a
+    // named group say the same thing and work with Tab, Enter and Space as they are.
+    <div role="group" aria-label="Appearance" className="inline-flex rounded-lg bg-gray-100 p-1 text-sm" data-theme-switch>
       {options.map((o) => (
         <button
           key={o.value}
           type="button"
-          role="radio"
-          aria-checked={theme === o.value}
+          aria-pressed={theme === o.value}
           onClick={() => applyTheme(o.value)}
           className={`rounded-md px-4 py-1.5 font-medium ${theme === o.value ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}
         >
