@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { BackLink, Card, Chevron, SectionTitle, formatDate } from "@/components/ui";
@@ -6,6 +7,8 @@ import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
 import { getRates } from "@/lib/rates";
+
+export const metadata: Metadata = { title: "Spending charts" };
 
 export default function StatsPage({ params, searchParams }: PageProps<"/groups/[id]/stats">) {
   return (

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { BackLink, Card, SectionTitle } from "@/components/ui";
@@ -5,6 +6,8 @@ import { loadGroup } from "@/lib/group-data";
 import { formatMoney, isCurrency, toDecimalString } from "@/lib/money";
 import { recordPayment } from "../../payment-actions";
 import { SettleForm } from "../../settle-form";
+
+export const metadata: Metadata = { title: "Record a payment" };
 
 export default function SettlePage({ params, searchParams }: PageProps<"/groups/[id]/settle">) {
   return (

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { PageShell } from "@/components/page-shell";
@@ -8,6 +9,8 @@ import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSetti
 import { CopyCode, InviteLink } from "../../copy-code";
 import { AddStandInForm, GroupSettingsForm } from "../../settings-form";
 import { addStandIn, claimStandIn } from "../../standin-actions";
+
+export const metadata: Metadata = { title: "Group settings" };
 
 export default function SettingsPage({ params, searchParams }: PageProps<"/groups/[id]/settings">) {
   return (

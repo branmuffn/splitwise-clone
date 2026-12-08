@@ -12,7 +12,8 @@ export async function generateMetadata({ params }: PageProps<"/join/[code]">): P
   const name = /^[A-Z0-9]{6}$/.test(code) ? (await supabase.rpc("group_invite_preview", { code })).data?.[0]?.name : undefined;
   const title = name ? `Join ${name} on Splitwise clone` : "Join a group on Splitwise clone";
   const description = "Tap to join with just your name. No sign-up.";
-  return { title, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
+  // `absolute`: the title already ends in "Splitwise clone", so skip the layout's "| Splitwise clone" template (ST-01).
+  return { title: { absolute: title }, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
 }
 
 // Invite link: /join/<join code>. Friends open it, type a name, and land in the group (no sign-up).

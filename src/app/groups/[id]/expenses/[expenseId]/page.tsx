@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/action-button";
@@ -13,6 +14,8 @@ import { createClient } from "@/lib/supabase/server";
 import { addComment, deleteComment, deleteExpense, stopRepeating } from "../../../expense-actions";
 import { CommentForm } from "../../../comment-form";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
+
+export const metadata: Metadata = { title: "Expense" };
 
 export default function ExpensePage({ params, searchParams }: PageProps<"/groups/[id]/expenses/[expenseId]">) {
   return (

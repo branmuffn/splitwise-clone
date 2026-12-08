@@ -8,10 +8,13 @@ const geistSans = Geist({
 });
 
 // Link previews (Brian, 2026-11-15): title, description and the card from app/opengraph-image.tsx.
+// ST-01 (2026-12-08): each page sets its own title ("Group settings | Splitwise clone"), so the tab says where you are and
+// screen readers hear page changes (Next's route announcer only speaks when the title changes). Link previews keep the
+// openGraph/twitter titles below.
 const description = "Split costs with friends. Start with just your name, invite friends with a link, or try the demo. Free.";
 export const metadata: Metadata = {
   metadataBase: new URL("https://split-tea.vercel.app"),
-  title: "Splitwise clone",
+  title: { default: "Splitwise clone", template: "%s | Splitwise clone" },
   description,
   openGraph: { title: "Splitwise clone", description, siteName: "Splitwise clone", type: "website" },
   twitter: { card: "summary_large_image", title: "Splitwise clone", description },

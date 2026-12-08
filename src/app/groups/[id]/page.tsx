@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
@@ -15,6 +16,9 @@ import { reminderText } from "@/lib/remind";
 import { RemindButton } from "@/components/remind-button";
 import { deletePayment } from "../payment-actions";
 import { CopyCode, InviteLink } from "../copy-code";
+
+// ST-01: a fixed title per page. The group's name would need a second database trip (loadGroup isn't cached).
+export const metadata: Metadata = { title: "Group" };
 
 export default function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   return (

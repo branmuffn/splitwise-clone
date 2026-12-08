@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
@@ -6,6 +7,8 @@ import { BackLink, Card } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Activity" };
 
 export default function ActivityPage({ params }: PageProps<"/groups/[id]/activity">) {
   return (
