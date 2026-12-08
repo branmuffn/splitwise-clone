@@ -405,6 +405,7 @@ function Ledger({ data, filters, keepView, filterQuery }: { data: GroupData; fil
                     </div>
                     <ActionButton
                       action={deletePayment.bind(null, group.id, r.p.id)}
+                      label={`Delete payment: ${youOr(r.p.from_user)} paid ${r.p.to_user === user.id ? "you" : youOr(r.p.to_user)} ${formatMoney(r.p.amount_cents, r.p.currency)}`}
                       confirmText="Delete this payment? Balances will change back."
                       variant="ghost"
                       className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"

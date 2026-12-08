@@ -27,6 +27,12 @@ export default function ExpensePage({ params, searchParams }: PageProps<"/groups
 
 type Details = { items?: { name: string; price_cents: number; user_ids: string[] }[]; tax_cents?: number; tip_cents?: number };
 
+// ST-15: the start of a comment, to tell its Delete button apart from the others for screen readers.
+function excerpt(body: string) {
+  const one = body.replace(/\s+/g, " ").trim();
+  return one.length > 40 ? `${one.slice(0, 40).trimEnd()}…` : one;
+}
+
 async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[id]/expenses/[expenseId]">, "params" | "searchParams">) {
   const { id, expenseId } = await params;
   const sp = await searchParams;
@@ -184,7 +190,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
                 <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
               </div>
               {c.user_id === user.id && (
-                <ActionButton action={deleteComment.bind(null, id, e.id, c.id)} confirmText="Delete this comment?" variant="ghost" className="px-2 py-1 text-xs" pendingText="…">
+                <ActionButton action={deleteComment.bind(null, id, e.id, c.id)} label={`Delete comment: ${excerpt(c.body)}`} confirmText="Delete this comment?" variant="ghost" className="px-2 py-1 text-xs" pendingText="…">
                   Delete
                 </ActionButton>
               )}
