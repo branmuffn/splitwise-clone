@@ -115,3 +115,6 @@ body {
   .tap-pad { position: relative }
   .tap-pad::after { content: ""; position: absolute; inset: -8px -4px }
 }
+
+/* ST-11 (2026-12-08): Esc hides the showing chart tooltip (stats/tip-escape.tsx sets data-tip-off on its row). */
+[data-tip-off] > [role="tooltip"] { display: none !important }
