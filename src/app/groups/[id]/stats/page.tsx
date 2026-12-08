@@ -238,7 +238,7 @@ function PairedBars({ people, fmt }: { people: { id: string; name: string; paid:
   const max = Math.max(...people.flatMap((p) => [p.paid, p.share]), 1);
   return (
     <div>
-      <div className="mb-3 flex gap-4 text-xs text-gray-700" aria-label="Legend">
+      <div className="mb-3 flex gap-4 text-xs text-gray-700">
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: PAID }} />Paid</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: SHARE }} />Their share</span>
       </div>

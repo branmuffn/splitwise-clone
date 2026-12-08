@@ -284,7 +284,7 @@ function FilterBar({ data, filters, keepView }: { data: GroupData; filters: Ledg
     <details className="group rounded-2xl border border-line bg-surface shadow-sm" open={hasFilters(filters)}>
       <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-gray-700">
         <span>🔍 Search &amp; filter</span>
-        <span className="text-gray-400 transition group-open:rotate-180">▾</span>
+        <span aria-hidden className="text-gray-400 transition group-open:rotate-180">▾</span>
       </summary>
       <form method="get" className="grid gap-3 border-t border-gray-100 px-5 py-4 sm:grid-cols-3">
         {keepView && <input type="hidden" name="view" value="converted" />}
@@ -440,17 +440,22 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
   const badges = [
     (e.repeat_interval !== "none" || e.recurring_source_id) && { icon: "🔁", label: "Recurring" },
     e.receipt_path && { icon: "📎", label: "Has receipt" },
-    e.commentCount > 0 && { icon: `💬${e.commentCount}`, label: `${e.commentCount} comments` },
+    e.commentCount > 0 && { icon: `💬${e.commentCount}`, label: `${e.commentCount} ${e.commentCount === 1 ? "comment" : "comments"}` },
   ].filter(Boolean) as { icon: string; label: string }[];
+  // ST-16 / ST-27 (2026-12-08): the row read "Beach house rental1 comments" (aria-label on a plain span is ignored or run
+  // together). The icons are hidden from screen readers and a hidden ", 1 comment" follows the title. It sits between the
+  // two lines, not inside the truncated one, so it can never stick out past the row. The category icon is an image named
+  // by its label.
   return (
     <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-gray-50">
       <DateBadge date={e.expense_date} />
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg" title={cat.label}>{cat.icon}</span>
+      <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg" title={cat.label}>{cat.icon}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {e.description}
-          {badges.map((b) => <span key={b.label} className="ml-1.5 text-xs font-normal text-gray-500" title={b.label} aria-label={b.label}>{b.icon}</span>)}
+          {badges.map((b) => <span key={b.label} aria-hidden className="ml-1.5 text-xs font-normal text-gray-500" title={b.label}>{b.icon}</span>)}
         </p>
+        {badges.length > 0 && <span className="sr-only">, {badges.map((b) => b.label).join(", ")}</span>}
         <p className="truncate text-sm text-gray-500">
           {data.youOr(e.paid_by)} paid {formatMoney(e.amount_cents, e.currency)}
         </p>

@@ -1,13 +1,15 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
 
+// ST-30 (2026-12-08): screen readers heard "SSplitwiseclone". The "S" badge is decoration (aria-hidden), and the space
+// before "clone" is for them only: a trailing space in a flex item isn't drawn, so the gap-2 spacing looks the same.
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white text-lg font-bold">
+      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white text-lg font-bold">
         S
       </span>
-      Splitwise<span className="font-normal opacity-70">clone</span>
+      Splitwise{" "}<span className="font-normal opacity-70">clone</span>
     </span>
   );
 }
@@ -91,8 +93,9 @@ const avatarColors = ["bg-brand-500", "bg-sky-500", "bg-violet-500", "bg-amber-5
 export function Avatar({ name, id, size = "md" }: { name: string; id: string; size?: "sm" | "md" | "lg" }) {
   const color = avatarColors[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % avatarColors.length];
   const sizes = { sm: "h-6 w-6 text-xs", md: "h-8 w-8 text-sm", lg: "h-10 w-10 text-base" };
+  // ST-10: the initial repeats the name shown next to it, so screen readers skip it.
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${color} ${sizes[size]}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${color} ${sizes[size]}`}>
       {name.charAt(0).toUpperCase()}
     </span>
   );
