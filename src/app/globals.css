@@ -118,3 +118,8 @@ body {
 
 /* ST-11 (2026-12-08): Esc hides the showing chart tooltip (stats/tip-escape.tsx sets data-tip-off on its row). */
 [data-tip-off] > [role="tooltip"] { display: none !important }
+
+/* ST-14 (2026-12-08): keyboard focus in the teal header gets a white ring (Firefox's default ring nearly vanished on the
+   teal, 1.07:1). :focus-visible only, so clicks and taps show nothing new. The light demo banner keeps the browser's
+   ring (white would vanish on its pale amber). */
+header :focus-visible:not([data-demo-banner] *) { outline: 2px solid #fff; outline-offset: 2px }
