@@ -2,6 +2,7 @@
 
 import { useActionState, useEffect, useMemo, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
+import { Announce } from "@/components/announce";
 import { Avatar, Button, Card, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
 import { CATEGORIES } from "@/lib/categories";
 import { CURRENCIES, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
@@ -268,6 +269,9 @@ export function ExpenseForm({
           </div>
         )}
 
+        {/* ST-09: reads the split error below the list (e.g. "Percentages add up to 90%, not 100%.") once typing pauses.
+            It sits before the list, not after it: the Card is space-y, and a new last child would add a gap under the list. */}
+        <Announce text={(amount > 0 || itemized) && !preview.ok ? preview.error : ""} delay={1000} />
         <ul className="divide-y divide-gray-100">
           {members.map((m) => {
             const share = shareOf(m.id);
@@ -349,6 +353,7 @@ export function ExpenseForm({
               );
             }}
           />
+          <Announce text={receiptNote} />
           {receiptNote && <p className="mt-1 text-xs text-gray-500">{receiptNote}</p>}
           {defaults.hasReceipt && (
             <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">

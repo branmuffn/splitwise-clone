@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
+import { Announce } from "./announce";
 
 const TABLES = ["expenses", "expense_splits", "payments", "group_members", "expense_comments", "groups"] as const;
 
@@ -43,6 +44,9 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
     <span className="inline-flex items-center gap-1.5 text-xs text-gray-500" title="Updates appear automatically when others make changes">
       <span className={`h-2 w-2 rounded-full ${status === "live" ? "bg-brand-500" : status === "offline" ? "bg-gray-300" : "bg-amber-400"}`} />
       {status === "live" ? "Live" : status === "offline" ? "Offline" : "Connecting…"}
+      {/* ST-09: speak up only when live updates stop, not "Live" on every page. Absolutely positioned, so the inline-flex
+          gap ignores it. */}
+      <Announce text={status === "offline" ? "Live updates stopped. Reload the page to see new changes." : ""} />
     </span>
   );
 }

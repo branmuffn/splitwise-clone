@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { Announce } from "./announce";
 
 // ST-30 (2026-12-08): screen readers heard "SSplitwiseclone". The "S" badge is decoration (aria-hidden), and the space
 // before "clone" is for them only: a trailing space in a flex item isn't drawn, so the gap-2 spacing looks the same.
@@ -69,12 +70,15 @@ export function ButtonLink({
   return <Link className={`${buttonBase} ${buttonVariants[variant]} ${className}`} {...props} />;
 }
 
+// ST-09 (2026-12-08): notices shown after a redirect ("Expense deleted.") were never read aloud, because they are there
+// when the page loads. The hidden <Announce> inside the box reads them (and form errors) a moment later. It carries the
+// alert/status role now, so the box itself has none (two live regions would read the message twice).
 export function FormMessage({ state }: { state?: { error?: string; message?: string } }) {
   if (state?.error) {
-    return <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>;
+    return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}<Announce text={state.error} alert /></p>;
   }
   if (state?.message) {
-    return <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{state.message}</p>;
+    return <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{state.message}<Announce text={state.message} /></p>;
   }
   return null;
 }
