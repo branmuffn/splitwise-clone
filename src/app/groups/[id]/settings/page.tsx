@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { PageShell } from "@/components/page-shell";
@@ -8,6 +9,8 @@ import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSetti
 import { CopyCode, InviteLink } from "../../copy-code";
 import { AddStandInForm, GroupSettingsForm } from "../../settings-form";
 import { addStandIn, claimStandIn } from "../../standin-actions";
+
+export const metadata: Metadata = { title: "Group settings" };
 
 export default function SettingsPage({ params, searchParams }: PageProps<"/groups/[id]/settings">) {
   return (
@@ -84,6 +87,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
                 {m.standin && m.addedBy !== user.id && (
                   <ActionButton
                     action={claimStandIn.bind(null, id, m.id)}
+                    label={`That's me: ${m.name}`}
                     confirmText={`Are you ${m.name}? Everything logged for ${m.name} becomes yours, and ${m.name} disappears from the list.`}
                     variant="secondary"
                     className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"
@@ -95,6 +99,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
                 {m.id !== user.id && (
                   <ActionButton
                     action={removeMember.bind(null, id, m.id)}
+                    label={`Remove ${m.name}`}
                     confirmText={`Remove ${m.name} from the group?`}
                     variant="ghost"
                     className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"

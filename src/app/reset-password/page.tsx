@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { Card, Logo } from "@/components/ui";
 import { PasswordForm } from "../profile/profile-forms";
+
+export const metadata: Metadata = { title: "Choose a new password" };
 
 // Reached from the reset email via /auth/callback, which signs the user in first.
 export default function ResetPasswordPage() {

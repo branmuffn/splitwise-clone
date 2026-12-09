@@ -16,24 +16,29 @@ export function RemindButton({ name, email, reminder, className = "" }: { name: 
       </a>
     );
   }
+  // ST-09: a hidden live region next to the button says when the reminder was copied (both parents are flex rows, where
+  // it takes no space).
   return (
-    <button
-      type="button"
-      data-remind-share
-      data-remind-text={reminder.body}
-      title={`Send ${name} a reminder by text or any app`}
-      className={className}
-      onClick={async () => {
-        if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
-          try { await navigator.share({ title: reminder.subject, text: reminder.body }); return; } catch { /* closed: copy instead */ }
-        }
-        if (await copyText(reminder.body)) {
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1800);
-        }
-      }}
-    >
-      {copied ? "Copied!" : "Remind"}
-    </button>
+    <>
+      <button
+        type="button"
+        data-remind-share
+        data-remind-text={reminder.body}
+        title={`Send ${name} a reminder by text or any app`}
+        className={className}
+        onClick={async () => {
+          if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
+            try { await navigator.share({ title: reminder.subject, text: reminder.body }); return; } catch { /* closed: copy instead */ }
+          }
+          if (await copyText(reminder.body)) {
+            setCopied(true);
+            setTimeout(() => setCopied(false), 1800);
+          }
+        }}
+      >
+        {copied ? "Copied!" : "Remind"}
+      </button>
+      <span className="sr-only" role="status">{copied ? "Reminder copied" : ""}</span>
+    </>
   );
 }

@@ -38,7 +38,7 @@ export function SettleForm({
               {members.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
             </Select>
           </div>
-          <span className="pb-3 text-gray-400">→</span>
+          <span aria-hidden className="pb-3 text-gray-400">→</span>
           <div>
             <Label htmlFor="to_user">Paid to</Label>
             <Select id="to_user" name="to_user" defaultValue={defaults.to}>

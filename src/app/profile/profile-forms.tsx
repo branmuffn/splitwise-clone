@@ -11,7 +11,7 @@ export function ProfileForm({ name, currency }: { name: string; currency: string
     <form action={action} className="space-y-4">
       <div>
         <Label htmlFor="name">Display name</Label>
-        <Input id="name" name="name" defaultValue={name} maxLength={60} required />
+        <Input id="name" name="name" defaultValue={name} maxLength={60} autoComplete="nickname" required />
       </div>
       <div>
         <Label htmlFor="currency">Default currency for new groups</Label>

@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { OwedLines } from "@/components/owed-lines";
@@ -12,6 +13,13 @@ import { getRates } from "@/lib/rates";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { CreateGroupForm, JoinGroupForm } from "./groups/group-forms";
 import { hideEmailTip } from "./profile/actions";
+
+// ST-01: the root layout's title template skips its own page, so the suffix is written out. Switching the Groups /
+// Friends tab changes the title, so screen readers hear that too.
+export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
+  const { tab } = await searchParams;
+  return { title: { absolute: `${tab === "friends" ? "Friends" : "Your groups"} | Splitwise clone` } };
+}
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (

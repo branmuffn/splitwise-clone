@@ -28,7 +28,7 @@ async function DemoBanner() {
   const user = await getCurrentUser();
   if (!user || !isDemoEmail(user.email)) return null;
   return (
-    <div className="bg-amber-50 text-amber-900">
+    <div data-demo-banner className="bg-amber-50 text-amber-900">
       <div className="mx-auto max-w-3xl px-4 py-2 text-xs sm:text-sm">
         <span className="sm:hidden">👋 <b>Demo account</b> · sample data only.</span>
         <span className="max-sm:hidden">
@@ -49,8 +49,14 @@ async function UserMenu() {
   if (!user) return null;
   return (
     <div className="flex items-center gap-3">
-      <Link href="/profile" className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white/15" title="Your profile">
-        <span className="grid h-7 w-7 place-items-center rounded-full bg-white/25 font-semibold">
+      {/* ST-05: on phones only the initial shows, so the link was named "A". The name starts with the visible text. */}
+      <Link
+        href="/profile"
+        aria-label={`${user.displayName || user.email}, your profile`}
+        className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white/15"
+        title="Your profile"
+      >
+        <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-white/25 font-semibold">
           {(user.displayName || user.email).charAt(0).toUpperCase()}
         </span>
         <span className="hidden opacity-90 sm:inline">{user.displayName || user.email}</span>

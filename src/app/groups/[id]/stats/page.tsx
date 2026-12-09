@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { BackLink, Card, Chevron, SectionTitle, formatDate } from "@/components/ui";
@@ -6,6 +7,9 @@ import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
 import { getRates } from "@/lib/rates";
+import { TipEscape } from "./tip-escape";
+
+export const metadata: Metadata = { title: "Spending charts" };
 
 export default function StatsPage({ params, searchParams }: PageProps<"/groups/[id]/stats">) {
   return (
@@ -75,6 +79,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
 
   return (
     <>
+      <TipEscape />
       <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-semibold">Spending charts</h1>
@@ -166,6 +171,9 @@ function Tile({ label, value, className = "" }: { label: string; value: string; 
 }
 
 // Hover/focus tooltip shared by all charts. The whole row/column is the hit target.
+// ST-12 (2026-12-08): rows and columns are tabIndex -1, not 0: out of the Tab order (keyboard users get the same numbers
+// from "Show as table", and the faint focus tint was the only focus sign), but a click or tap still focuses them, so the
+// tooltip still stays up after a tap exactly as before. ST-11: Esc hides a showing tooltip (TipEscape).
 function Tip({ children }: { children: React.ReactNode }) {
   return (
     <span
@@ -182,7 +190,7 @@ function HBarChart({ rows, fmt, total }: { rows: { key: string; label: string; v
   return (
     <ul className="space-y-1" aria-label="Spending by category">
       {rows.map((r) => (
-        <li key={r.key} tabIndex={0} className="group relative grid grid-cols-[8.5rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[11rem_1fr]">
+        <li key={r.key} tabIndex={-1} className="group relative grid grid-cols-[8.5rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[11rem_1fr]">
           <span className="truncate text-sm text-gray-700">{r.label}</span>
           <span className="flex items-center gap-2">
             <span className="h-5 rounded-r-[4px]" style={{ width: `${Math.max((r.value / max) * 75, 1)}%`, background: BAR }} />
@@ -216,7 +224,7 @@ function ColumnChart({ cols, fmt }: { cols: { key: string; label: string; long: 
         </div>
         <ul className="relative flex h-48 items-end gap-[2px]" aria-label="Spending by month">
           {cols.map((c) => (
-            <li key={c.key} tabIndex={0} className="group relative flex h-full flex-1 flex-col items-center justify-end outline-none">
+            <li key={c.key} tabIndex={-1} className="group relative flex h-full flex-1 flex-col items-center justify-end outline-none">
               {c.key === maxKey && c.value > 0 && <span className="mb-0.5 text-[10px] font-medium text-gray-700 tabular-nums">{fmt(c.value).replace(/\.\d+$/, "")}</span>}
               <span className="flex w-full flex-1 items-end justify-center rounded-t-sm group-hover:bg-gray-50 group-focus:bg-gray-50" style={{ maxHeight: "calc(100% - 1.25rem)" }}>
                 <span className="w-full max-w-6 rounded-t-[4px]" style={{ height: `${(c.value / top) * 100}%`, minHeight: c.value ? 2 : 0, background: BAR }} />
@@ -235,13 +243,13 @@ function PairedBars({ people, fmt }: { people: { id: string; name: string; paid:
   const max = Math.max(...people.flatMap((p) => [p.paid, p.share]), 1);
   return (
     <div>
-      <div className="mb-3 flex gap-4 text-xs text-gray-700" aria-label="Legend">
+      <div className="mb-3 flex gap-4 text-xs text-gray-700">
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: PAID }} />Paid</span>
         <span className="flex items-center gap-1.5"><span className="h-3 w-3 rounded-sm" style={{ background: SHARE }} />Their share</span>
       </div>
       <ul className="space-y-3">
         {people.map((p) => (
-          <li key={p.id} tabIndex={0} className="group relative grid grid-cols-[6rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[8rem_1fr]">
+          <li key={p.id} tabIndex={-1} className="group relative grid grid-cols-[6rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[8rem_1fr]">
             <span className="truncate text-sm text-gray-700">{p.name}</span>
             <span className="flex flex-col gap-[2px]">
               {[{ v: p.paid, c: PAID }, { v: p.share, c: SHARE }].map((b, i) => (

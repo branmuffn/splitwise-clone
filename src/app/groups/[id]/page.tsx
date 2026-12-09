@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
@@ -15,6 +16,9 @@ import { reminderText } from "@/lib/remind";
 import { RemindButton } from "@/components/remind-button";
 import { deletePayment } from "../payment-actions";
 import { CopyCode, InviteLink } from "../copy-code";
+
+// ST-01: a fixed title per page. The group's name would need a second database trip (loadGroup isn't cached).
+export const metadata: Metadata = { title: "Group" };
 
 export default function GroupPage({ params, searchParams }: PageProps<"/groups/[id]">) {
   return (
@@ -130,11 +134,12 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
       {(currencies.length > 1 || (currencies.length === 1 && currencies[0] !== group.default_currency) || wantConverted) && (
         <div className="flex flex-wrap items-center gap-2 text-sm">
           <span className="text-gray-500">Show balances:</span>
+          {/* ST-19: the selected view is announced (aria-current), not only shown by the white background. */}
           <div className="inline-flex rounded-lg bg-gray-100 p-1">
-            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} aria-current={!view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
               By currency
             </Link>
-            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
               All in {group.default_currency}
             </Link>
           </div>
@@ -280,7 +285,7 @@ function FilterBar({ data, filters, keepView }: { data: GroupData; filters: Ledg
     <details className="group rounded-2xl border border-line bg-surface shadow-sm" open={hasFilters(filters)}>
       <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-gray-700">
         <span>🔍 Search &amp; filter</span>
-        <span className="text-gray-400 transition group-open:rotate-180">▾</span>
+        <span aria-hidden className="text-gray-400 transition group-open:rotate-180">▾</span>
       </summary>
       <form method="get" className="grid gap-3 border-t border-gray-100 px-5 py-4 sm:grid-cols-3">
         {keepView && <input type="hidden" name="view" value="converted" />}
@@ -401,6 +406,7 @@ function Ledger({ data, filters, keepView, filterQuery }: { data: GroupData; fil
                     </div>
                     <ActionButton
                       action={deletePayment.bind(null, group.id, r.p.id)}
+                      label={`Delete payment: ${youOr(r.p.from_user)} paid ${r.p.to_user === user.id ? "you" : youOr(r.p.to_user)} ${formatMoney(r.p.amount_cents, r.p.currency)}`}
                       confirmText="Delete this payment? Balances will change back."
                       variant="ghost"
                       className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"
@@ -436,17 +442,22 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
   const badges = [
     (e.repeat_interval !== "none" || e.recurring_source_id) && { icon: "🔁", label: "Recurring" },
     e.receipt_path && { icon: "📎", label: "Has receipt" },
-    e.commentCount > 0 && { icon: `💬${e.commentCount}`, label: `${e.commentCount} comments` },
+    e.commentCount > 0 && { icon: `💬${e.commentCount}`, label: `${e.commentCount} ${e.commentCount === 1 ? "comment" : "comments"}` },
   ].filter(Boolean) as { icon: string; label: string }[];
+  // ST-16 / ST-27 (2026-12-08): the row read "Beach house rental1 comments" (aria-label on a plain span is ignored or run
+  // together). The icons are hidden from screen readers and a hidden ", 1 comment" follows the title. It sits between the
+  // two lines, not inside the truncated one, so it can never stick out past the row. The category icon is an image named
+  // by its label.
   return (
     <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-gray-50">
       <DateBadge date={e.expense_date} />
-      <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg" title={cat.label}>{cat.icon}</span>
+      <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg" title={cat.label}>{cat.icon}</span>
       <div className="min-w-0 flex-1">
         <p className="truncate font-medium">
           {e.description}
-          {badges.map((b) => <span key={b.label} className="ml-1.5 text-xs font-normal text-gray-500" title={b.label} aria-label={b.label}>{b.icon}</span>)}
+          {badges.map((b) => <span key={b.label} aria-hidden className="ml-1.5 text-xs font-normal text-gray-500" title={b.label}>{b.icon}</span>)}
         </p>
+        {badges.length > 0 && <span className="sr-only">, {badges.map((b) => b.label).join(", ")}</span>}
         <p className="truncate text-sm text-gray-500">
           {data.youOr(e.paid_by)} paid {formatMoney(e.amount_cents, e.currency)}
         </p>

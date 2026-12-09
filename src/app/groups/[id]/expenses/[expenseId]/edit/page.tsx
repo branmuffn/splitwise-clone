@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
 import { BackLink } from "@/components/ui";
@@ -5,6 +6,8 @@ import { loadGroup } from "@/lib/group-data";
 import { toDecimalString } from "@/lib/money";
 import { saveExpense } from "../../../../expense-actions";
 import { ExpenseForm } from "../../../../expense-form";
+
+export const metadata: Metadata = { title: "Edit expense" };
 
 export default function EditExpensePage({ params }: PageProps<"/groups/[id]/expenses/[expenseId]/edit">) {
   return (

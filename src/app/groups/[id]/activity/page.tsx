@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
@@ -6,6 +7,8 @@ import { BackLink, Card } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
+
+export const metadata: Metadata = { title: "Activity" };
 
 export default function ActivityPage({ params }: PageProps<"/groups/[id]/activity">) {
   return (
@@ -81,7 +84,7 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
           const expenseId = typeof d.expense_id === "string" && live.has(d.expense_id) ? d.expense_id : null;
           return (
             <div key={item.id} className="flex gap-3 px-5 py-3">
-              <span className="text-lg">{icons[item.kind] ?? "•"}</span>
+              <span aria-hidden className="text-lg">{icons[item.kind] ?? "•"}</span>
               <div className="min-w-0 flex-1 text-sm">
                 <p className="break-words">
                   {expenseId ? <Link href={`/groups/${id}/expenses/${expenseId}`} className="hover:underline">{body}</Link> : body}

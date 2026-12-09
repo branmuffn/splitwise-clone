@@ -1,8 +1,11 @@
+import type { Metadata } from "next";
 import { PageShell } from "@/components/page-shell";
 import { BackLink } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { saveExpense } from "../../../expense-actions";
 import { ExpenseForm } from "../../../expense-form";
+
+export const metadata: Metadata = { title: "Add an expense" };
 
 export default function NewExpensePage({ params }: PageProps<"/groups/[id]/expenses/new">) {
   return (

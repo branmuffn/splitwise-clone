@@ -1,13 +1,16 @@
 import Link from "next/link";
 import type { ComponentProps } from "react";
+import { Announce } from "./announce";
 
+// ST-30 (2026-12-08): screen readers heard "SSplitwiseclone". The "S" badge is decoration (aria-hidden), and the space
+// before "clone" is for them only: a trailing space in a flex item isn't drawn, so the gap-2 spacing looks the same.
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <span className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white text-lg font-bold">
+      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white text-lg font-bold">
         S
       </span>
-      Splitwise<span className="font-normal opacity-70">clone</span>
+      Splitwise{" "}<span className="font-normal opacity-70">clone</span>
     </span>
   );
 }
@@ -21,8 +24,11 @@ export function Card({ className = "", ...props }: ComponentProps<"div">) {
   );
 }
 
+// ST-13 (2026-12-08): focus:outline-hidden is outline-none everywhere except Windows forced colours (High Contrast), where
+// it draws a 2px outline on focus. There the ring (a box-shadow) is removed, so fields had no focus sign at all. It's on
+// focus only, so fields at rest look the same in every mode.
 const fieldClass =
-  "w-full rounded-lg border border-gray-300 bg-surface px-3 py-2.5 text-base outline-none transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-gray-50";
+  "w-full rounded-lg border border-gray-300 bg-surface px-3 py-2.5 text-base outline-none focus:outline-hidden transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-gray-50";
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`${fieldClass} ${className}`} {...props} />;
@@ -67,12 +73,15 @@ export function ButtonLink({
   return <Link className={`${buttonBase} ${buttonVariants[variant]} ${className}`} {...props} />;
 }
 
+// ST-09 (2026-12-08): notices shown after a redirect ("Expense deleted.") were never read aloud, because they are there
+// when the page loads. The hidden <Announce> inside the box reads them (and form errors) a moment later. It carries the
+// alert/status role now, so the box itself has none (two live regions would read the message twice).
 export function FormMessage({ state }: { state?: { error?: string; message?: string } }) {
   if (state?.error) {
-    return <p role="alert" className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}</p>;
+    return <p className="rounded-lg bg-red-50 px-3 py-2 text-sm text-red-700">{state.error}<Announce text={state.error} alert /></p>;
   }
   if (state?.message) {
-    return <p role="status" className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{state.message}</p>;
+    return <p className="rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">{state.message}<Announce text={state.message} /></p>;
   }
   return null;
 }
@@ -91,8 +100,9 @@ const avatarColors = ["bg-brand-500", "bg-sky-500", "bg-violet-500", "bg-amber-5
 export function Avatar({ name, id, size = "md" }: { name: string; id: string; size?: "sm" | "md" | "lg" }) {
   const color = avatarColors[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % avatarColors.length];
   const sizes = { sm: "h-6 w-6 text-xs", md: "h-8 w-8 text-sm", lg: "h-10 w-10 text-base" };
+  // ST-10: the initial repeats the name shown next to it, so screen readers skip it.
   return (
-    <span className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${color} ${sizes[size]}`}>
+    <span aria-hidden className={`grid shrink-0 place-items-center rounded-full font-semibold text-white ${color} ${sizes[size]}`}>
       {name.charAt(0).toUpperCase()}
     </span>
   );

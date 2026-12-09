@@ -1,9 +1,12 @@
+import type { Metadata } from "next";
 import { signOut } from "@/app/auth/actions";
 import { PageShell } from "@/components/page-shell";
 import { Button, Card, FormMessage, SectionTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { AddEmailForm, PasswordForm, ProfileForm } from "./profile-forms";
 import { ThemeSwitch } from "./theme-switch";
+
+export const metadata: Metadata = { title: "Your profile" };
 
 export default function ProfilePage({ searchParams }: PageProps<"/profile">) {
   return (

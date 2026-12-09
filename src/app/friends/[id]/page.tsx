@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { notFound } from "next/navigation";
@@ -9,6 +10,8 @@ import { loadFriends } from "@/lib/friend-data";
 import type { Line } from "@/lib/friends";
 import { formatMoney, toDecimalString } from "@/lib/money";
 import { joinAnd, reminderText } from "@/lib/remind";
+
+export const metadata: Metadata = { title: "Friend" };
 
 // One friend (Brian picked F1, 2026-11-15): what you owe each other in total and in each shared group, with Remind,
 // Record payment and Settle up acting on that group's suggested payment.
