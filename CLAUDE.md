@@ -115,7 +115,21 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   browser marker (`list-none [&::-webkit-details-marker]:hidden`).
 - **Tap areas:** small links and chips get `tap-pad` (a bigger invisible area on touch screens, same look; `globals.css`).
 - **Empty amounts:** show `$0.00` (`formatMoney(0, currency)`) in grey, never a dash; no em dashes in visible text.
-- **Names:** the name truncates but "(you)", "creator" and "not joined yet" are `shrink-0` siblings, always visible.
+- **Names:** on the group page a long name wraps to a second line instead of "…" (Brian, 2026-11-28, T25); "(you)" and
+  "not joined yet" are `whitespace-nowrap`, so they are never cut or split. Row edges are tighter, and the amount label
+  sits above the number.
+
+## Accessibility rules (2026-12-08, PR #1; no visible change)
+
+- Every page sets a tab title ("Group settings | Splitwise clone"). Decorative symbols are `aria-hidden`.
+- Delete and Remove buttons name their item ("Remove Sam"); the confirm sheet reads its question when it opens.
+- Toggle states and field hints are read out; the Appearance switch is a group of toggle buttons (`aria-pressed`).
+- Copy results, notices, form errors and a lost live-update connection are announced (live regions).
+- Charts: Esc hides a tooltip; chart rows are not Tab stops.
+- Keyboard focus never hides under the sticky header or the phone's + button; Windows High Contrast keeps field
+  focus and a white ring in the header (High Contrast itself not checked: needs Windows).
+- Checked then: unit 40/40, e2e 193/193, 9 signed-in pages pixel-identical before/after at 412 and 1440 px in
+  Chromium and Firefox. Keep new UI to the same rules.
 
 ## Architecture
 
@@ -174,11 +188,12 @@ Parsing notes: streamed HTML arrives in pieces (`helpers.mjs` `assemble()` stitc
 segments), and every page contains Next's hidden "could not be found" template, so detect a real
 404 with `isNotFound()`.
 
-## Current status (as of 2026-11-27)
+## Current status (as of 2026-12-09)
 
 - **Everything below is built, deployed, and passing**: e2e 193 checks (6 files), 40 unit tests, and the SQL
   permission tests. Later additions: Start now / invite links / stand-ins, Friends + Remind, dark mode (2026-11-15);
-  the 2026-11-27 look and touch fixes above.
+  the 2026-11-27 look and touch fixes above; names wrap (2026-11-28); the accessibility pass (2026-12-08, PR #1).
+  Visual accessibility picks (V1/V2 boards) are still to come.
   - Demo Day follow-up: one-click demo login (see "One-click demo" above).
   - v1: auth, groups with join codes, equal-split expenses, balances.
   - v2: custom splits, multi-currency, categories, edit/delete, payments, activity, group
