@@ -193,8 +193,8 @@ export function ExpenseForm({
           {SPLIT_TYPES.map((t) => (
             <label
               key={t.value}
-              className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-brand-500 ${
-                splitType === t.value ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600 hover:text-gray-900"
+              className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${
+                splitType === t.value ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"
               }`}
             >
               <input
@@ -232,7 +232,7 @@ export function ExpenseForm({
                   {members.map((m) => {
                     const on = item.who.includes(m.id);
                     return (
-                      <label key={m.id} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-brand-500 ${on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-500"}`}>
+                      <label key={m.id} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-500"}`}>
                         <input
                           type="checkbox"
                           name={`item_${i}_who_${m.id}`}

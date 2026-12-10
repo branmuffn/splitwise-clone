@@ -136,10 +136,10 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
           <span className="text-gray-500">Show balances:</span>
           {/* ST-19: the selected view is announced (aria-current), not only shown by the white background. */}
           <div className="inline-flex rounded-lg bg-gray-100 p-1">
-            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} aria-current={!view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} aria-current={!view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
               By currency
             </Link>
-            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
               All in {group.default_currency}
             </Link>
           </div>

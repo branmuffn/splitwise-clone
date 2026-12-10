@@ -49,14 +49,15 @@ async function UserMenu() {
   if (!user) return null;
   return (
     <div className="flex items-center gap-3">
-      {/* ST-05: on phones only the initial shows, so the link was named "A". The name starts with the visible text. */}
+      {/* ST-05: on phones only the initial shows, so the link was named "A". The name starts with the visible text.
+          V1-5 (2026-12-09): the badge is white with a dark teal letter (was white on see-through white, 3.3:1). */}
       <Link
         href="/profile"
         aria-label={`${user.displayName || user.email}, your profile`}
         className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white/15"
         title="Your profile"
       >
-        <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-white/25 font-semibold">
+        <span aria-hidden className="grid h-7 w-7 place-items-center rounded-full bg-white font-semibold text-[#0b6b59]">
           {(user.displayName || user.email).charAt(0).toUpperCase()}
         </span>
         <span className="hidden opacity-90 sm:inline">{user.displayName || user.email}</span>

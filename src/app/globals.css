@@ -9,6 +9,15 @@
   --color-brand-600: #0e7a63;
   --color-brand-700: #0b6b59;
   --color-owe: #c9461b;
+  /* V1 (Brian picked A for all five, 2026-12-09). V1-1: grey text, hints and small signs (dates, "you owe" hints,
+     ▾ › →) reach 4.6:1 (were 2.4-4.5:1). V1-2: the line around text boxes and the picked tab's outline reach 3:1 and
+     stay soft (border-field; were 1.5:1 and 1.1:1). V1-3: the focus line and ring (field-focus, field-halo) are the
+     same as before in light mode and bright teal in dark mode below. */
+  --color-gray-400: #68707e;
+  --color-gray-500: #666e7c;
+  --color-field: #899099;
+  --color-field-focus: #0e7a63;
+  --color-field-halo: #d1f5e8;
   /* Cards, inputs and active toggles (bg-surface), and their hairline borders (border-line). */
   --color-surface: #ffffff;
   --color-line: rgb(0 0 0 / 0.05);
@@ -39,7 +48,7 @@
   --color-gray-100: #2a3135;
   --color-gray-200: #353d41;
   --color-gray-300: #4a5357;
-  --color-gray-400: #7c868b;
+  --color-gray-400: #868f94;
   --color-gray-500: #9aa4a9;
   --color-gray-600: #b4bdc1;
   --color-gray-700: #cdd4d7;
@@ -50,6 +59,9 @@
   --color-brand-500: #0c7360;
   --color-brand-600: #34d3b1;
   --color-brand-700: #6fe3c9;
+  --color-field: #6e787d;
+  --color-field-focus: #34d3b1;
+  --color-field-halo: #34d3b1;
   --color-owe: #ff7d4d;
   --color-amber-50: #33290f;
   --color-amber-200: #6b5a26;
@@ -73,7 +85,7 @@
     --color-gray-100: #2a3135;
     --color-gray-200: #353d41;
     --color-gray-300: #4a5357;
-    --color-gray-400: #7c868b;
+    --color-gray-400: #868f94;
     --color-gray-500: #9aa4a9;
     --color-gray-600: #b4bdc1;
     --color-gray-700: #cdd4d7;
@@ -84,6 +96,9 @@
     --color-brand-500: #0c7360;
     --color-brand-600: #34d3b1;
     --color-brand-700: #6fe3c9;
+    --color-field: #6e787d;
+    --color-field-focus: #34d3b1;
+    --color-field-halo: #34d3b1;
     --color-owe: #ff7d4d;
     --color-amber-50: #33290f;
     --color-amber-200: #6b5a26;
@@ -103,6 +118,9 @@ body {
   background: var(--app-bg);
   color: var(--app-text);
 }
+
+/* V1-1: hints inside empty text boxes use the same readable grey (Tailwind's default was half the text colour). */
+::placeholder { color: var(--color-gray-400) }
 
 /* SP-01 dark: the orange stays light for text on the dark background, but a button painted orange gets the darker
    orange so its white label is readable (4.8:1). Unlayered, so it wins over the utility. */

@@ -89,7 +89,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
               key={r.value}
               href={`/groups/${id}/stats${r.value === "all" ? "" : `?range=${r.value}`}`}
               aria-current={range === r.value ? "page" : undefined}
-              className={`tap-pad rounded-md px-3 py-1 font-medium ${range === r.value ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}
+              className={`tap-pad rounded-md px-3 py-1 font-medium ${range === r.value ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}
             >
               {r.label}
             </Link>

@@ -26,9 +26,10 @@ export function Card({ className = "", ...props }: ComponentProps<"div">) {
 
 // ST-13 (2026-12-08): focus:outline-hidden is outline-none everywhere except Windows forced colours (High Contrast), where
 // it draws a 2px outline on focus. There the ring (a box-shadow) is removed, so fields had no focus sign at all. It's on
-// focus only, so fields at rest look the same in every mode.
+// focus only, so fields at rest look the same in every mode. V1-2/V1-3 (2026-12-09): the line is 3:1 (border-field) and
+// the focus line + ring are bright teal in dark mode (field-focus, field-halo in globals.css).
 const fieldClass =
-  "w-full rounded-lg border border-gray-300 bg-surface px-3 py-2.5 text-base outline-none focus:outline-hidden transition focus:border-brand-500 focus:ring-2 focus:ring-brand-100 disabled:bg-gray-50";
+  "w-full rounded-lg border border-field bg-surface px-3 py-2.5 text-base outline-none focus:outline-hidden transition focus:border-field-focus focus:ring-2 focus:ring-field-halo disabled:bg-gray-50";
 
 export function Input({ className = "", ...props }: ComponentProps<"input">) {
   return <input className={`${fieldClass} ${className}`} {...props} />;
@@ -95,7 +96,8 @@ export function SectionTitle({ children, action }: { children: React.ReactNode; 
   );
 }
 
-const avatarColors = ["bg-brand-500", "bg-sky-500", "bg-violet-500", "bg-amber-500", "bg-rose-500", "bg-teal-600", "bg-indigo-500"];
+// V1-5 (2026-12-09): one shade darker (700) so the white initial reads (5:1 or more; the 500s were as low as 2.1:1).
+const avatarColors = ["bg-brand-500", "bg-sky-700", "bg-violet-700", "bg-amber-700", "bg-rose-700", "bg-teal-700", "bg-indigo-700"];
 
 export function Avatar({ name, id, size = "md" }: { name: string; id: string; size?: "sm" | "md" | "lg" }) {
   const color = avatarColors[[...id].reduce((a, c) => a + c.charCodeAt(0), 0) % avatarColors.length];
