@@ -223,14 +223,17 @@ function ColumnChart({ cols, fmt }: { cols: { key: string; label: string; long: 
           {ticks.map((t) => <span key={t} className="h-px bg-gray-200" />)}
         </div>
         <ul className="relative flex h-48 items-end gap-[2px]" aria-label="Spending by month">
-          {cols.map((c, i) => (
+          {cols.map((c) => (
             <li key={c.key} tabIndex={-1} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end outline-none">
               {c.key === maxKey && c.value > 0 && <span className="mb-0.5 text-[10px] font-medium text-gray-700 tabular-nums">{fmt(c.value).replace(/\.\d+$/, "")}</span>}
               <span className="flex w-full flex-1 items-end justify-center rounded-t-sm group-hover:bg-gray-50 group-focus:bg-gray-50" style={{ maxHeight: "calc(100% - 1.25rem)" }}>
                 <span className="w-full max-w-6 rounded-t-[4px]" style={{ height: `${(c.value / top) * 100}%`, minHeight: c.value ? 2 : 0, background: BAR }} />
               </span>
-              {/* V2-3 (ST-24, 2026-12-09): with more than 6 months, phones name every other month (12 names ran together at 320 px). */}
-              <span className={`mt-1 h-4 whitespace-nowrap text-[11px] text-gray-500 ${cols.length > 6 && i % 2 === 1 ? "max-sm:invisible" : ""}`}>{c.label}</span>
+              {/* V2-3 (ST-24, Brian's pick B, 2026-12-09): with more than 6 months, phones show one letter per month (12 names
+                  ran together at 320 px). The full name stays for screen readers (visually hidden). */}
+              <span className="mt-1 h-4 whitespace-nowrap text-[11px] text-gray-500">
+                {cols.length > 6 ? <><span className="max-sm:sr-only">{c.label}</span><span aria-hidden className="sm:hidden">{c.label.slice(0, 1)}</span></> : c.label}
+              </span>
               <Tip>{c.long}: {fmt(c.value)}</Tip>
             </li>
           ))}

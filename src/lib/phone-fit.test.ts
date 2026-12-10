@@ -38,9 +38,9 @@ test("V2-2: names wrap instead of ending in '...'", () => {
   assert.match(group, /max-\[359px\]:sr-only/);
 });
 
-test("V2-3: the month chart fits the card and names every other month on phones past 6 months", () => {
+test("V2-3: the month chart fits the card and shows one letter per month on phones past 6 months", () => {
   assert.match(stats, /relative min-w-0 flex-1/);
-  assert.match(stats, /cols\.length > 6 && i % 2 === 1 \? "max-sm:invisible"/);
+  assert.match(stats, /cols\.length > 6 \? <><span className="max-sm:sr-only">\{c\.label\}<\/span><span aria-hidden className="sm:hidden">\{c\.label\.slice\(0, 1\)\}<\/span><\/>/);
   assert.match(stats, /whitespace-nowrap text-\[11px\]/);
 });
 
