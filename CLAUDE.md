@@ -198,7 +198,14 @@ segments), and every page contains Next's hidden "could not be found" template, 
 - **Everything below is built, deployed, and passing**: e2e 193 checks (6 files), 40 unit tests, and the SQL
   permission tests. Later additions: Start now / invite links / stand-ins, Friends + Remind, dark mode (2026-11-15);
   the 2026-11-27 look and touch fixes above; names wrap (2026-11-28); the accessibility pass (2026-12-08, PR #1).
-  V1 contrast picks built 2026-12-09 (all A, see Colors); the V2 phone-fit board is still to come.
+  V1 contrast picks built 2026-12-09 (all A, see Colors); V2 phone fit built 2026-12-09 (see Phone fit below).
+  - Phone fit (V2, Brian's picks 2026-12-09: 1 B, 2 A, 3 B, 4 A): split rows put the name on its own line on phones
+    (amount box under it; from sm up one row with a real 6rem box, `sm:w-24!` because the field's w-full wins); names
+    wrap instead of "..." (no `truncate` anywhere); expense rows keep a 5.5rem name column and hide the category
+    picture visually under 360 px; past 6 months the month chart shows one letter per month on phones (full name
+    sr-only); Suggested payments let Remind / Record drop under the name. Signed amounts use `formatSignedMoney`
+    (a word joiner keeps "−" with "€28.80"). Guarded by src/lib/phone-fit.test.ts. Checked at 320/360/412/640 px in
+    Firefox and Chromium, unit 50/50, e2e 193/193.
   - Demo Day follow-up: one-click demo login (see "One-click demo" above).
   - v1: auth, groups with join codes, equal-split expenses, balances.
   - v2: custom splits, multi-currency, categories, edit/delete, payments, activity, group

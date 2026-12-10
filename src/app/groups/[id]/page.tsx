@@ -102,7 +102,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
       <Card className="space-y-4">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
           <div className="min-w-0">
-            <h1 className="truncate text-2xl font-semibold">{group.name}</h1>
+            <h1 className="break-words hyphens-auto text-2xl font-semibold">{group.name}</h1>
             <p className="text-sm text-gray-500">
               {members.length} {members.length === 1 ? "member" : "members"} · {group.default_currency}
               {group.simplify_debts ? " · simplified debts" : ""}
@@ -247,8 +247,8 @@ function Suggested({ data, view, origin }: { data: GroupData; view: BalanceView;
                   })
                 : null;
               return (
-                <li key={`${t.currency}-${t.from}-${t.to}`} className="flex items-center justify-between gap-3 px-5 py-3">
-                  <span className="text-sm">
+                <li key={`${t.currency}-${t.from}-${t.to}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3">
+                  <span className="min-w-0 text-sm">
                     <span className={t.from === user.id ? "font-semibold text-owe" : "font-medium"}>{youOr(t.from)}</span>
                     {t.from === user.id ? " owe " : " owes "}
                     <span className={t.to === user.id ? "font-semibold text-brand-600" : "font-medium"}>
@@ -396,13 +396,13 @@ function Ledger({ data, filters, keepView, filterQuery }: { data: GroupData; fil
                 {items.map((r) => (r.kind === "expense" ? <ExpenseRow key={r.e.id} e={r.e} data={data} /> : (
                   <div key={r.p.id} className="flex items-center gap-3 px-4 py-3">
                     <DateBadge date={r.date} />
-                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-lg">💸</span>
-                    <div className="min-w-0 flex-1 text-sm">
+                    <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-lg max-[359px]:hidden">💸</span>
+                    <div className="min-w-[5.5rem] flex-1 text-sm">
                       <p className="font-medium">
                         {youOr(r.p.from_user)} paid {r.p.to_user === user.id ? "you" : youOr(r.p.to_user)}{" "}
                         {formatMoney(r.p.amount_cents, r.p.currency)}
                       </p>
-                      {r.p.note && <p className="truncate text-gray-500">{r.p.note}</p>}
+                      {r.p.note && <p className="break-words hyphens-auto text-gray-500">{r.p.note}</p>}
                     </div>
                     <ActionButton
                       action={deletePayment.bind(null, group.id, r.p.id)}
@@ -446,23 +446,26 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
   ].filter(Boolean) as { icon: string; label: string }[];
   // ST-16 / ST-27 (2026-12-08): the row read "Beach house rental1 comments" (aria-label on a plain span is ignored or run
   // together). The icons are hidden from screen readers and a hidden ", 1 comment" follows the title. It sits between the
-  // two lines, not inside the truncated one, so it can never stick out past the row. The category icon is an image named
+  // two lines, not inside the first line, so it can never stick out past the row. V2-2 (2026-12-09): both lines wrap
+  // instead of ending in "...". The category icon is an image named
   // by its label.
   return (
     <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex items-center gap-3 px-4 py-3 transition hover:bg-gray-50">
       <DateBadge date={e.expense_date} />
-      <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg" title={cat.label}>{cat.icon}</span>
-      <div className="min-w-0 flex-1">
-        <p className="truncate font-medium">
+      {/* V2-2: under 360 px the name column was 31 px wide and names broke mid-word; the picture hides there (screen readers still hear the category). */}
+      <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg max-[359px]:sr-only" title={cat.label}>{cat.icon}</span>
+      {/* The name column keeps at least 5.5rem so words wrap whole; "you borrowed" wraps to two lines instead. */}
+      <div className="min-w-[5.5rem] flex-1">
+        <p className="break-words hyphens-auto font-medium">
           {e.description}
           {badges.map((b) => <span key={b.label} aria-hidden className="ml-1.5 text-xs font-normal text-gray-500" title={b.label}>{b.icon}</span>)}
         </p>
         {badges.length > 0 && <span className="sr-only">, {badges.map((b) => b.label).join(", ")}</span>}
-        <p className="truncate text-sm text-gray-500">
+        <p className="break-words hyphens-auto text-sm text-gray-500">
           {data.youOr(e.paid_by)} paid {formatMoney(e.amount_cents, e.currency)}
         </p>
       </div>
-      <div className="shrink-0 text-right text-xs">
+      <div className="text-right text-xs">
         {net === 0 ? (
           <span className="text-gray-400">not involved</span>
         ) : (

@@ -61,7 +61,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
                   {(group?.name ?? "G").charAt(0).toUpperCase()}
                 </span>
                 <div className="min-w-0">
-                  <h1 className="truncate text-xl font-semibold">{group?.name ?? "You're invited to a group"}</h1>
+                  <h1 className="break-words hyphens-auto text-xl font-semibold">{group?.name ?? "You're invited to a group"}</h1>
                   {group && <p className="text-sm text-gray-500">{group.members} {group.members === 1 ? "member" : "members"}</p>}
                 </div>
               </div>

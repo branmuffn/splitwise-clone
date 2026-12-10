@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatMoney, minorDigits, parseAmount, toDecimalString } from "./money.ts";
+import { formatMoney, formatSignedMoney, minorDigits, parseAmount, toDecimalString } from "./money.ts";
 
 test("parseAmount (USD)", () => {
   assert.equal(parseAmount("12"), 1200);
@@ -36,4 +36,10 @@ test("toDecimalString round-trips", () => {
   assert.equal(toDecimalString(5), "0.05");
   assert.equal(toDecimalString(1500, "JPY"), "1500");
   assert.equal(parseAmount(toDecimalString(123456)), 123456);
+});
+
+test("formatSignedMoney keeps the sign on the same line as the amount", () => {
+  assert.equal(formatSignedMoney(-2880, "EUR"), "−\u2060€28.80");
+  assert.equal(formatSignedMoney(500, "USD"), "+\u2060$5.00");
+  assert.equal(formatSignedMoney(0, "USD"), "+\u2060$0.00");
 });

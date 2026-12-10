@@ -63,6 +63,12 @@ export function formatMoney(minor: number, currency = "USD"): string {
   }).format(minor / 10 ** digits);
 }
 
+// "+$5.00" / "−€28.80" for balances. A word joiner (U+2060) sits between the sign and the amount: browsers may break a
+// line between "−" and "€" (both are prefix signs), which left the minus at a line end and the amount on the next line.
+export function formatSignedMoney(minor: number, currency = "USD"): string {
+  return `${minor < 0 ? "−" : "+"}\u2060${formatMoney(Math.abs(minor), currency)}`;
+}
+
 // Minor units back into a plain decimal string for form inputs ("12.50", "1500").
 export function toDecimalString(minor: number, currency = "USD"): string {
   const digits = minorDigits(currency);
