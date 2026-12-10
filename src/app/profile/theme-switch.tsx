@@ -43,7 +43,7 @@ export function ThemeSwitch() {
           type="button"
           aria-pressed={theme === o.value}
           onClick={() => applyTheme(o.value)}
-          className={`rounded-md px-4 py-1.5 font-medium ${theme === o.value ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600"}`}
+          className={`rounded-md px-4 py-1.5 font-medium ${theme === o.value ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}
         >
           {o.label}
         </button>

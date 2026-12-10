@@ -133,7 +133,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
               key={key}
               href={href}
               aria-current={tab === key ? "page" : undefined}
-              className={`flex-1 rounded-lg px-3 py-2.5 text-center font-semibold transition ${tab === key ? "bg-surface text-brand-700 shadow-sm" : "text-gray-600 hover:text-gray-900"}`}
+              className={`flex-1 rounded-lg px-3 py-2.5 text-center font-semibold transition ${tab === key ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"}`}
             >
               {label}
             </Link>

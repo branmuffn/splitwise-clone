@@ -109,6 +109,11 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - **Colors:** brand teal `#0e7a63` (500 and 600) and orange `--color-owe: #c9461b` so white text on them and teal/orange
   text on white pass 4.5:1 (the old #1cc29f / #17a689 / #ff652f were 2.3-3.1:1). Dark mode: teal fills `#0c7360`; orange
   stays light for text, and `.bg-owe` buttons get `#c9461b` (unlayered rule in `globals.css`). Check contrast when adding colors.
+- **V1 contrast (Brian picked A for all five, 2026-12-09):** light gray-400/500 are `#68707e`/`#666e7c` (4.6:1+), dark
+  gray-400 `#868f94`; placeholders use gray-400. Text boxes use `border-field` (3:1: light `#899099`, dark `#6e787d`)
+  and focus with `field-focus` + `field-halo` (bright teal `#34d3b1` in dark). Every picked segment (Groups/Friends,
+  split type, converted view, stats range, Appearance) adds `ring-1 ring-field`. Avatars use the 700 shades; the header
+  profile badge is white with a `#0b6b59` letter. `src/lib/contrast.test.ts` computes all of it from the code.
 - **Confirms:** `ActionButton`'s `confirmText` opens the app's own small `<dialog>` (question, Cancel, the action's
   label; Esc, tap outside, Cancel close it). Never `window.confirm` / `alert`.
 - **Icons:** `Chevron` in `src/components/ui.tsx` (left/right/down); never typed ‹ › ▸. Every `<summary>` hides the
@@ -193,7 +198,7 @@ segments), and every page contains Next's hidden "could not be found" template, 
 - **Everything below is built, deployed, and passing**: e2e 193 checks (6 files), 40 unit tests, and the SQL
   permission tests. Later additions: Start now / invite links / stand-ins, Friends + Remind, dark mode (2026-11-15);
   the 2026-11-27 look and touch fixes above; names wrap (2026-11-28); the accessibility pass (2026-12-08, PR #1).
-  Visual accessibility picks (V1/V2 boards) are still to come.
+  V1 contrast picks built 2026-12-09 (all A, see Colors); the V2 phone-fit board is still to come.
   - Demo Day follow-up: one-click demo login (see "One-click demo" above).
   - v1: auth, groups with join codes, equal-split expenses, balances.
   - v2: custom splits, multi-currency, categories, edit/delete, payments, activity, group
