@@ -152,7 +152,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
                       {g.name.charAt(0).toUpperCase()}
                     </span>
                     <span className="min-w-0">
-                      <span className="block truncate font-medium">{g.name}</span>
+                      <span className="block break-words hyphens-auto font-medium">{g.name}</span>
                       <span className="text-xs text-gray-500">{g.group_members[0]?.count ?? 0} members</span>
                     </span>
                   </span>
@@ -198,7 +198,7 @@ function FriendList({ friends }: { friends: Friend[] }) {
           <span className="flex min-w-0 items-center gap-3">
             <Avatar name={f.name} id={f.id} size="lg" />
             <span className="min-w-0">
-              <span className="block truncate font-medium">{f.name}</span>
+              <span className="block break-words hyphens-auto font-medium">{f.name}</span>
               <span className="text-xs text-gray-500">
                 {f.standin && "not joined yet · "}
                 {f.groups.length === 1 ? `In ${f.groups[0].groupName}` : `In ${f.groups.length} groups`}

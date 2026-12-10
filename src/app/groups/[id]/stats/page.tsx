@@ -5,7 +5,7 @@ import { BackLink, Card, Chevron, SectionTitle, formatDate } from "@/components/
 import { CATEGORIES } from "@/lib/categories";
 import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, formatSignedMoney } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { TipEscape } from "./tip-escape";
 
@@ -134,7 +134,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
               <PairedBars people={people} fmt={fmt} />
               <DataTable
                 head={["Person", "Paid", "Their share", "Difference"]}
-                rows={people.map((p) => [p.name, fmt(p.paid), fmt(p.share), `${p.paid - p.share >= 0 ? "+" : "−"}${fmt(Math.abs(p.paid - p.share))}`])}
+                rows={people.map((p) => [p.name, fmt(p.paid), fmt(p.share), formatSignedMoney(p.paid - p.share, target)])}
               />
             </Card>
           </section>
@@ -165,7 +165,7 @@ function Tile({ label, value, className = "" }: { label: string; value: string; 
   return (
     <Card className={`p-4 ${className}`}>
       <p className="text-xs text-gray-500">{label}</p>
-      <p className="mt-1 truncate text-xl font-semibold">{value}</p>
+      <p className="mt-1 break-words hyphens-auto text-xl font-semibold">{value}</p>
     </Card>
   );
 }
@@ -191,7 +191,7 @@ function HBarChart({ rows, fmt, total }: { rows: { key: string; label: string; v
     <ul className="space-y-1" aria-label="Spending by category">
       {rows.map((r) => (
         <li key={r.key} tabIndex={-1} className="group relative grid grid-cols-[8.5rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[11rem_1fr]">
-          <span className="truncate text-sm text-gray-700">{r.label}</span>
+          <span className="min-w-0 break-words hyphens-auto text-sm text-gray-700">{r.label}</span>
           <span className="flex items-center gap-2">
             <span className="h-5 rounded-r-[4px]" style={{ width: `${Math.max((r.value / max) * 75, 1)}%`, background: BAR }} />
             <span className="shrink-0 text-xs font-medium text-gray-700 tabular-nums">{fmt(r.value)}</span>
@@ -218,18 +218,19 @@ function ColumnChart({ cols, fmt }: { cols: { key: string; label: string; long: 
       <div className="flex h-48 flex-col justify-between pb-5 text-right text-[11px] text-gray-500 tabular-nums">
         {ticks.map((t) => <span key={t} className="-translate-y-1/2 first:translate-y-0 last:translate-y-0">{fmt(t).replace(/\.00$/, "")}</span>)}
       </div>
-      <div className="relative flex-1">
+      <div className="relative min-w-0 flex-1">
         <div className="pointer-events-none absolute inset-x-0 top-0 bottom-5 flex flex-col justify-between">
           {ticks.map((t) => <span key={t} className="h-px bg-gray-200" />)}
         </div>
         <ul className="relative flex h-48 items-end gap-[2px]" aria-label="Spending by month">
-          {cols.map((c) => (
-            <li key={c.key} tabIndex={-1} className="group relative flex h-full flex-1 flex-col items-center justify-end outline-none">
+          {cols.map((c, i) => (
+            <li key={c.key} tabIndex={-1} className="group relative flex h-full min-w-0 flex-1 flex-col items-center justify-end outline-none">
               {c.key === maxKey && c.value > 0 && <span className="mb-0.5 text-[10px] font-medium text-gray-700 tabular-nums">{fmt(c.value).replace(/\.\d+$/, "")}</span>}
               <span className="flex w-full flex-1 items-end justify-center rounded-t-sm group-hover:bg-gray-50 group-focus:bg-gray-50" style={{ maxHeight: "calc(100% - 1.25rem)" }}>
                 <span className="w-full max-w-6 rounded-t-[4px]" style={{ height: `${(c.value / top) * 100}%`, minHeight: c.value ? 2 : 0, background: BAR }} />
               </span>
-              <span className="mt-1 h-4 text-[11px] text-gray-500">{c.label}</span>
+              {/* V2-3 (ST-24, 2026-12-09): with more than 6 months, phones name every other month (12 names ran together at 320 px). */}
+              <span className={`mt-1 h-4 whitespace-nowrap text-[11px] text-gray-500 ${cols.length > 6 && i % 2 === 1 ? "max-sm:invisible" : ""}`}>{c.label}</span>
               <Tip>{c.long}: {fmt(c.value)}</Tip>
             </li>
           ))}
@@ -250,7 +251,7 @@ function PairedBars({ people, fmt }: { people: { id: string; name: string; paid:
       <ul className="space-y-3">
         {people.map((p) => (
           <li key={p.id} tabIndex={-1} className="group relative grid grid-cols-[6rem_1fr] items-center gap-3 rounded-md px-1 py-1 outline-none hover:bg-gray-50 focus:bg-gray-50 sm:grid-cols-[8rem_1fr]">
-            <span className="truncate text-sm text-gray-700">{p.name}</span>
+            <span className="min-w-0 break-words hyphens-auto text-sm text-gray-700">{p.name}</span>
             <span className="flex flex-col gap-[2px]">
               {[{ v: p.paid, c: PAID }, { v: p.share, c: SHARE }].map((b, i) => (
                 <span key={i} className="flex items-center gap-2">

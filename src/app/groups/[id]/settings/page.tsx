@@ -4,7 +4,7 @@ import { ActionButton } from "@/components/action-button";
 import { PageShell } from "@/components/page-shell";
 import { Avatar, BackLink, Card, FormMessage, SectionTitle } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
-import { formatMoney } from "@/lib/money";
+import { formatSignedMoney } from "@/lib/money";
 import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSettings } from "../../actions";
 import { CopyCode, InviteLink } from "../../copy-code";
 import { AddStandInForm, GroupSettingsForm } from "../../settings-form";
@@ -78,9 +78,9 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
                     {m.id === group.created_by && <span className="ml-2 inline-block whitespace-nowrap rounded bg-gray-100 px-1.5 py-0.5 text-xs text-gray-500">creator</span>}
                     {m.standin && <span className="ml-2 inline-block whitespace-nowrap rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-500">not joined yet</span>}
                   </p>
-                  <p className="truncate text-xs text-gray-500">
+                  <p className="break-words text-xs text-gray-500">
                     {m.standin ? "added by name" : m.email || "no email (name only)"}
-                    {bal.length > 0 && <> · balance {bal.map((b) => `${b.cents > 0 ? "+" : "−"}${formatMoney(Math.abs(b.cents), b.cur)}`).join(", ")}</>}
+                    {bal.length > 0 && <> · balance {bal.map((b) => formatSignedMoney(b.cents, b.cur)).join(", ")}</>}
                   </p>
                 </div>
                 {/* "That's me" for anyone but the person who added them */}

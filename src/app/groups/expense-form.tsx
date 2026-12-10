@@ -276,7 +276,10 @@ export function ExpenseForm({
           {members.map((m) => {
             const share = shareOf(m.id);
             return (
-              <li key={m.id} className="flex items-center gap-3 py-2.5">
+              // V2-1 (ST-02, Brian's pick B, 2026-12-09): on phones a row with an amount box puts the name on its own line
+              // and the box, unit and share under it (the box used to take the whole row: names showed one letter per line).
+              // From sm up it is one row and the box is really 6rem (w-24 lost to the field's w-full before).
+              <li key={m.id} className={`flex items-center gap-3 py-2.5 ${splitType !== "equal" && !itemized ? "max-sm:flex-wrap max-sm:gap-y-2" : ""}`}>
                 {splitType === "equal" ? (
                   <input
                     type="checkbox"
@@ -293,12 +296,12 @@ export function ExpenseForm({
                   />
                 ) : null}
                 <Avatar name={m.name} id={m.id} />
-                <label htmlFor={splitType === "equal" ? `include_${m.id}` : `value_${m.id}`} className="min-w-0 flex-1 break-words leading-snug">
+                <label htmlFor={splitType === "equal" ? `include_${m.id}` : `value_${m.id}`} className={`min-w-0 flex-1 break-words leading-snug ${splitType !== "equal" && !itemized ? "max-sm:basis-[calc(100%-2.75rem)]" : ""}`}>
                   {m.name}
                   {m.id === currentUserId && <span className="whitespace-nowrap text-gray-400"> (you)</span>}
                 </label>
                 {splitType !== "equal" && !itemized && (
-                  <span className="flex items-center gap-1.5">
+                  <span className="flex items-center gap-1.5 max-sm:ml-11 max-sm:flex-1">
                     {/* ST-28: the unit (%, share(s) or the currency) is read with the field. */}
                     <Input
                       id={`value_${m.id}`}
@@ -308,9 +311,9 @@ export function ExpenseForm({
                       placeholder="0"
                       value={values[m.id] ?? ""}
                       onChange={(e) => setValues({ ...values, [m.id]: e.target.value })}
-                      className="w-24 py-1.5 text-right"
+                      className="py-1.5 text-right sm:w-24!"
                     />
-                    <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>
+                    <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500 max-sm:w-auto">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>
                   </span>
                 )}
                 <span className={`w-20 shrink-0 text-right text-sm tabular-nums ${share ? "text-gray-800" : "text-gray-400"}`}>
