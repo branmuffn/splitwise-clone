@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function GroupSettingsForm({
   action: saveAction,
@@ -27,7 +27,7 @@ export function GroupSettingsForm({
       <div>
         <Label htmlFor="currency">Default currency</Label>
         <Select id="currency" name="currency" defaultValue={currency}>
-          {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+          {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{currencyLabel(c.code)}</option>)}
         </Select>
       </div>
       <label className="flex items-start gap-3">

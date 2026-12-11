@@ -3,7 +3,7 @@
 import { useActionState, useEffect, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, Card, FormMessage, Input, Label, Select } from "@/components/ui";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 type Member = { id: string; name: string };
 
@@ -54,7 +54,7 @@ export function SettleForm({
           <div>
             <Label htmlFor="currency">Currency</Label>
             <Select id="currency" name="currency" defaultValue={defaults.currency} className="w-28">
-              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code}</option>)}
+              {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{currencyLabel(c.code, "short")}</option>)}
             </Select>
           </div>
         </div>

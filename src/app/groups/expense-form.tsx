@@ -5,7 +5,7 @@ import type { FormState } from "@/app/auth/actions";
 import { Announce } from "@/components/announce";
 import { Avatar, Button, Card, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
 import { CATEGORIES } from "@/lib/categories";
-import { CURRENCIES, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
+import { CURRENCIES, currencyLabel, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 import { computeItemized, computeSplit, SPLIT_TYPES, type SplitType } from "@/lib/splits";
 
@@ -145,7 +145,7 @@ export function ExpenseForm({
             <Label htmlFor="currency">Currency</Label>
             <Select id="currency" name="currency" value={currency} onChange={(e) => setCurrency(e.target.value)} className="w-28">
               {CURRENCIES.map((c) => (
-                <option key={c.code} value={c.code}>{c.code}</option>
+                <option key={c.code} value={c.code}>{currencyLabel(c.code, "short")}</option>
               ))}
             </Select>
           </div>

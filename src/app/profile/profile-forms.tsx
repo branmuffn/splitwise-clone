@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { addEmail, changePassword, updateProfile } from "./actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function ProfileForm({ name, currency }: { name: string; currency: string }) {
   const [state, action, pending] = useActionState(updateProfile, undefined);
@@ -16,7 +16,7 @@ export function ProfileForm({ name, currency }: { name: string; currency: string
       <div>
         <Label htmlFor="currency">Default currency for new groups</Label>
         <Select id="currency" name="currency" defaultValue={currency}>
-          {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+          {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{currencyLabel(c.code)}</option>)}
         </Select>
       </div>
       <FormMessage state={state} />

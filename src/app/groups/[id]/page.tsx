@@ -10,7 +10,7 @@ import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { convertBalances } from "@/lib/convert";
 import { filterExpenses, filterPayments, hasFilters, parseFilters, type LedgerFilters } from "@/lib/filters";
 import { loadGroup, type GroupData } from "@/lib/group-data";
-import { formatMoney, toDecimalString } from "@/lib/money";
+import { currencyLabel, formatMoney, toDecimalString } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { reminderText } from "@/lib/remind";
 import { RemindButton } from "@/components/remind-button";
@@ -311,7 +311,7 @@ function FilterBar({ data, filters, keepView }: { data: GroupData; filters: Ledg
           <Label htmlFor="f-currency">Currency</Label>
           <Select id="f-currency" name="currency" defaultValue={filters.currency ?? ""}>
             <option value="">Any</option>
-            {currencies.map((c) => <option key={c} value={c}>{c}</option>)}
+            {currencies.map((c) => <option key={c} value={c}>{currencyLabel(c, "short")}</option>)}
           </Select>
         </div>
         <div>
