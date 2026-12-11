@@ -8,7 +8,7 @@ export const CURRENCIES = [
   { code: "AUD", name: "Australian Dollar" },
   { code: "NZD", name: "New Zealand Dollar" },
   { code: "JPY", name: "Japanese Yen" },
-  { code: "CNY", name: "Chinese Yuan" },
+  { code: "CNY", name: "Chinese Yuan", alias: "RMB" }, // Renminbi; CNY is the ISO code (Brian, 2026-12-11: show "RMB")
   { code: "HKD", name: "Hong Kong Dollar" },
   { code: "SGD", name: "Singapore Dollar" },
   { code: "KRW", name: "South Korean Won" },
@@ -33,6 +33,26 @@ export function isCurrency(code: string): boolean {
   return CURRENCIES.some((c) => c.code === code);
 }
 
+// What a currency picker shows. "long": "CNY · Chinese Yuan (RMB)" (group, settings, profile); "short": "CNY (RMB)" in
+// the narrow boxes beside an amount. Only CNY has an alias: people know it as RMB, the code stays CNY everywhere else.
+export function currencyLabel(code: string, style: "long" | "short" = "long"): string {
+  const c = CURRENCIES.find((x) => x.code === code);
+  if (!c) return code;
+  const alias = "alias" in c ? ` (${c.alias})` : "";
+  return style === "short" ? `${c.code}${alias}` : `${c.code} · ${c.name}${alias}`;
+}
+
+// The "(no decimals for JPY)" hint for currencies without a minor unit (JPY, KRW, VND).
+export function decimalsHint(currency: string): string {
+  return minorDigits(currency) === 0 ? ` (no decimals for ${currency})` : "";
+}
+
+// A currency mark typed after the number: "88元", "88 块", "1500円", "88 RMB", "88 cny", "88€". Codes come from the list above.
+const TRAILING_MARK = new RegExp(
+  `\\s*(?:\\p{Sc}|元|块|円|圓|${CURRENCIES.flatMap((c) => ("alias" in c ? [c.code, c.alias] : [c.code])).join("|")})\\s*$`,
+  "iu",
+);
+
 // Number of decimal places for a currency: 2 for USD, 0 for JPY.
 export function minorDigits(currency: string): number {
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions()
@@ -43,7 +63,7 @@ export function minorDigits(currency: string): number {
 // Returns null if invalid or out of range. Set allowZero for optional split fields.
 export function parseAmount(input: string, currency = "USD", allowZero = false): number | null {
   const digits = minorDigits(currency);
-  const cleaned = input.trim().replace(/^[^\d.-]+/, "").replace(/,/g, "");
+  const cleaned = input.trim().replace(TRAILING_MARK, "").replace(/^[^\d.-]+/, "").replace(/,/g, "");
   const pattern = digits === 0 ? /^(\d{1,9})\.?$/ : new RegExp(`^(\\d{1,9})(?:\\.(\\d{0,${digits}}))?$`);
   const match = pattern.exec(cleaned);
   if (!match) return null;

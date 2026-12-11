@@ -103,6 +103,12 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   before paint (not read on the server, so /login, /signup, /start stay static). Chart colors are `--chart-*` vars
   (dark values validated with the dataviz palette validator). Primary buttons hover with `brightness`, not brand-600.
 - Tests: `tests/e2e/friends.mjs` (22 checks) in `npm run test:e2e`; unit tests `friends.test.ts`, `remind.test.ts`.
+- **RMB (Brian, 2026-12-11)**: the yuan is stored and exported as its ISO code `CNY` (never "RMB"); every picker says
+  RMB via `currencyLabel()` in `money.ts` ("CNY · Chinese Yuan (RMB)", or "CNY (RMB)" in the narrow boxes beside an
+  amount, 80 of ~98 px at 320 px). `parseAmount` also takes a currency mark after the number (88元, 88 块, 88 RMB,
+  1500円, 100€) for every currency. The amount error names currencies with no decimals ("no decimals for JPY", also
+  KRW/VND) via `decimalsHint()`. No schema change (the database takes any 3-letter code). Tests: `rmb.test.ts` (7),
+  `tests/e2e/rmb.mjs` (29 checks: a whole trip in yuan, converted view, filter, CSV, payment, profile, settings).
 
 ## Look and touch rules (2026-11-27 review, Brian picked M1 A / M3 / M5 A / M6 A)
 
@@ -179,7 +185,7 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 
 They submit the real HTML forms (as a browser with JS off would) as several fake users against a
 running site and the **real** Supabase project: `core.mjs`, `extras.mjs` (receipts, Realtime), `demo.mjs`,
-`nameonly.mjs`, `standins.mjs`, `friends.mjs`: 193 checks in all (2026-11-27). Counts of buttons by label must skip
+`nameonly.mjs`, `standins.mjs`, `friends.mjs`, `rmb.mjs`: 222 checks in all (2026-12-11). Counts of buttons by label must skip
 closed `<dialog>`s (the confirm sheet repeats the label).
 `SITE=https://split-tea.vercel.app npm run test:e2e` runs them against
 production. They create users named `claude-e2e-*@example.com`; clean up with this in the SQL
@@ -193,9 +199,9 @@ Parsing notes: streamed HTML arrives in pieces (`helpers.mjs` `assemble()` stitc
 segments), and every page contains Next's hidden "could not be found" template, so detect a real
 404 with `isNotFound()`.
 
-## Current status (as of 2026-12-09)
+## Current status (as of 2026-12-11)
 
-- **Everything below is built, deployed, and passing**: e2e 193 checks (6 files), 40 unit tests, and the SQL
+- **Everything below is built, deployed, and passing**: e2e 222 checks (7 files), 57 unit tests, and the SQL
   permission tests. Later additions: Start now / invite links / stand-ins, Friends + Remind, dark mode (2026-11-15);
   the 2026-11-27 look and touch fixes above; names wrap (2026-11-28); the accessibility pass (2026-12-08, PR #1).
   V1 contrast picks built 2026-12-09 (all A, see Colors); V2 phone fit built 2026-12-09 (see Phone fit below).
@@ -206,6 +212,8 @@ segments), and every page contains Next's hidden "could not be found" template, 
     sr-only); Suggested payments let Remind / Record drop under the name. Signed amounts use `formatSignedMoney`
     (a word joiner keeps "−" with "€28.80"). Guarded by src/lib/phone-fit.test.ts. Checked at 320/360/412/640 px in
     Firefox and Chromium, unit 50/50, e2e 193/193.
+  - RMB built 2026-12-11 (see "RMB" above): unit 57/57, e2e 222/222, pickers checked at 320/360/412/640 px in
+    Firefox and Chromium.
   - Demo Day follow-up: one-click demo login (see "One-click demo" above).
   - v1: auth, groups with join codes, equal-split expenses, balances.
   - v2: custom splits, multi-currency, categories, edit/delete, payments, activity, group

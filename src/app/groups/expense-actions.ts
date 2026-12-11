@@ -4,7 +4,7 @@ import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { CATEGORIES } from "@/lib/categories";
 import type { Json } from "@/lib/database.types";
-import { isCurrency, parseAmount } from "@/lib/money";
+import { decimalsHint, isCurrency, parseAmount } from "@/lib/money";
 import { computeItemized, computeSplit, SPLIT_TYPES, type SplitType } from "@/lib/splits";
 import type { FormState } from "@/app/auth/actions";
 
@@ -84,7 +84,7 @@ export async function saveExpense(
     details = { items, tax_cents: tax, tip_cents: tip };
   } else {
     const parsed = parseAmount(get("amount"), currency);
-    if (parsed === null) return { error: `Enter a valid amount${currency === "JPY" ? " (no decimals for yen)" : ""}.` };
+    if (parsed === null) return { error: `Enter a valid amount${decimalsHint(currency)}.` };
     amount = parsed;
     const included = new Set(memberIds.filter((id) => formData.get(`include_${id}`) === "on"));
     const values = Object.fromEntries(memberIds.map((id) => [id, get(`value_${id}`)]));

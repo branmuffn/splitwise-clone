@@ -3,7 +3,7 @@
 import { useActionState } from "react";
 import { createGroup, joinGroup } from "./actions";
 import { Button, Card, FormMessage, Input, Label, Select } from "@/components/ui";
-import { CURRENCIES } from "@/lib/money";
+import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function CreateGroupForm({ defaultCurrency }: { defaultCurrency: string }) {
   const [state, action, pending] = useActionState(createGroup, undefined);
@@ -18,7 +18,7 @@ export function CreateGroupForm({ defaultCurrency }: { defaultCurrency: string }
         <div>
           <Label htmlFor="group-currency">Default currency</Label>
           <Select id="group-currency" name="currency" defaultValue={defaultCurrency}>
-            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{c.code} · {c.name}</option>)}
+            {CURRENCIES.map((c) => <option key={c.code} value={c.code}>{currencyLabel(c.code)}</option>)}
           </Select>
         </div>
         <FormMessage state={state} />

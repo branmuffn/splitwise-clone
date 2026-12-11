@@ -145,7 +145,7 @@ await step("validation errors", async () => {
   r = await addExpense(A, { description: "Bad pct", amount: "50", currency: "USD", paidBy: "Alice" }, { type: "percent", values: { Alice: "50", Bob: "40" } });
   check("percent != 100 error", r.html.includes("Percentages add up to 90%, not 100%."));
   r = await addExpense(A, { description: "Bad yen", amount: "10.50", currency: "JPY", paidBy: "Alice" }, { type: "equal", include: ["Alice", "Bob"] });
-  check("JPY decimals rejected", r.html.includes("no decimals for yen"));
+  check("JPY decimals rejected", r.html.includes("no decimals for JPY"));
   r = await addExpense(A, { description: "Nobody", amount: "10", currency: "USD", paidBy: "Alice" }, { type: "equal", include: [] });
   check("equal with nobody rejected", r.html.includes("Choose at least one person."));
 });

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { isCurrency, parseAmount } from "@/lib/money";
+import { decimalsHint, isCurrency, parseAmount } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
 
 export async function recordPayment(groupId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -17,7 +17,7 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
   if (from === to) return { error: "Payer and recipient must be different people." };
   if (!isCurrency(currency)) return { error: "Choose a currency." };
   const amount = parseAmount(get("amount"), currency);
-  if (amount === null) return { error: "Enter a valid amount." };
+  if (amount === null) return { error: `Enter a valid amount${decimalsHint(currency)}.` };
   if (note.length > 200) return { error: "Note is too long." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date." };
 
