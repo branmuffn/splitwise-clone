@@ -5,7 +5,7 @@ import { BackLink, Card, Chevron, SectionTitle, formatDate } from "@/components/
 import { CATEGORIES } from "@/lib/categories";
 import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
-import { formatMoney, formatSignedMoney } from "@/lib/money";
+import { formatMoney, formatSignedMoney, shownCode } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { TipEscape } from "./tip-escape";
 
@@ -97,7 +97,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
         </nav>
       </div>
       <p className="-mt-3 text-xs text-gray-500">
-        All amounts in {target}
+        All amounts in {shownCode(target)}
         {rates ? <>, converted at today&apos;s rates (<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>)</> : " (rates unavailable: only " + target + " expenses are included)"}
         {skipped > 0 && `. ${skipped} expense${skipped === 1 ? "" : "s"} skipped (no rate)`}.
       </p>

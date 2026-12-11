@@ -10,7 +10,7 @@ import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { convertBalances } from "@/lib/convert";
 import { filterExpenses, filterPayments, hasFilters, parseFilters, type LedgerFilters } from "@/lib/filters";
 import { loadGroup, type GroupData } from "@/lib/group-data";
-import { currencyLabel, formatMoney, toDecimalString } from "@/lib/money";
+import { currencyLabel, formatMoney, shownCode, toDecimalString } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { reminderText } from "@/lib/remind";
 import { RemindButton } from "@/components/remind-button";
@@ -78,8 +78,8 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
         transfers: simplifiedTransfers(new Map([[target, net]])),
         note: (
           <>
-            Approximate, converted to {target} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).{" "}
-            {missing.length > 0 && <>No rate for {missing.join(", ")}. </>}
+            Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).{" "}
+            {missing.length > 0 && <>No rate for {missing.map(shownCode).join(", ")}. </>}
             <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>
           </>
         ),
@@ -104,7 +104,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
           <div className="min-w-0">
             <h1 className="break-words hyphens-auto text-2xl font-semibold">{group.name}</h1>
             <p className="text-sm text-gray-500">
-              {members.length} {members.length === 1 ? "member" : "members"} · {group.default_currency}
+              {members.length} {members.length === 1 ? "member" : "members"} · {shownCode(group.default_currency)}
               {group.simplify_debts ? " · simplified debts" : ""}
             </p>
             <YourBalance view={view} userId={user.id} />
@@ -140,7 +140,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
               By currency
             </Link>
             <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
-              All in {group.default_currency}
+              All in {shownCode(group.default_currency)}
             </Link>
           </div>
         </div>

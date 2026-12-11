@@ -8,7 +8,7 @@ export const CURRENCIES = [
   { code: "AUD", name: "Australian Dollar" },
   { code: "NZD", name: "New Zealand Dollar" },
   { code: "JPY", name: "Japanese Yen" },
-  { code: "CNY", name: "Chinese Yuan", alias: "RMB" }, // Renminbi; CNY is the ISO code (Brian, 2026-12-11: show "RMB")
+  { code: "CNY", name: "Chinese Yuan", shown: "RMB" }, // Brian, 2026-12-11: show "RMB" (renminbi); CNY is its ISO code
   { code: "HKD", name: "Hong Kong Dollar" },
   { code: "SGD", name: "Singapore Dollar" },
   { code: "KRW", name: "South Korean Won" },
@@ -33,23 +33,29 @@ export function isCurrency(code: string): boolean {
   return CURRENCIES.some((c) => c.code === code);
 }
 
-// What a currency picker shows. "long": "CNY · Chinese Yuan (RMB)" (group, settings, profile); "short": "CNY (RMB)" in
-// the narrow boxes beside an amount. Only CNY has an alias: people know it as RMB, the code stays CNY everywhere else.
+// The code people see. The yuan is stored as its ISO code CNY (exchange rates and Intl need it), but everything on
+// screen and in the CSV says RMB, the name people use (Brian, 2026-12-11). Every other currency shows its own code.
+export function shownCode(code: string): string {
+  const c = CURRENCIES.find((x) => x.code === code);
+  return c && "shown" in c ? c.shown : code;
+}
+
+// What a currency picker shows. "long": "RMB · Chinese Yuan" (group, settings, profile); "short": "RMB" in the narrow
+// boxes beside an amount and in the search filter.
 export function currencyLabel(code: string, style: "long" | "short" = "long"): string {
   const c = CURRENCIES.find((x) => x.code === code);
   if (!c) return code;
-  const alias = "alias" in c ? ` (${c.alias})` : "";
-  return style === "short" ? `${c.code}${alias}` : `${c.code} · ${c.name}${alias}`;
+  return style === "short" ? shownCode(code) : `${shownCode(code)} · ${c.name}`;
 }
 
 // The "(no decimals for JPY)" hint for currencies without a minor unit (JPY, KRW, VND).
 export function decimalsHint(currency: string): string {
-  return minorDigits(currency) === 0 ? ` (no decimals for ${currency})` : "";
+  return minorDigits(currency) === 0 ? ` (no decimals for ${shownCode(currency)})` : "";
 }
 
 // A currency mark typed after the number: "88元", "88 块", "1500円", "88 RMB", "88 cny", "88€". Codes come from the list above.
 const TRAILING_MARK = new RegExp(
-  `\\s*(?:\\p{Sc}|元|块|円|圓|${CURRENCIES.flatMap((c) => ("alias" in c ? [c.code, c.alias] : [c.code])).join("|")})\\s*$`,
+  `\\s*(?:\\p{Sc}|元|块|円|圓|${CURRENCIES.flatMap((c) => ("shown" in c ? [c.code, c.shown] : [c.code])).join("|")})\\s*$`,
   "iu",
 );
 
