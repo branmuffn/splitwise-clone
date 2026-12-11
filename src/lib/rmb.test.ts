@@ -1,21 +1,24 @@
 // RMB (Brian, 2026-12-11: "add RMB ... make sure it's fully integrated"). The app stores it under its ISO code CNY,
-// shows "RMB" beside it in every currency picker, and accepts the ways people type yuan amounts.
+// shows "RMB" wherever people see a code (pickers, headers, CSV), and accepts the ways people type yuan amounts.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { CURRENCIES, currencyLabel, decimalsHint, formatMoney, isCurrency, minorDigits, parseAmount, toDecimalString } from "./money.ts";
+import { CURRENCIES, currencyLabel, decimalsHint, shownCode, formatMoney, isCurrency, minorDigits, parseAmount, toDecimalString } from "./money.ts";
 import { convertBalances, convertMinor } from "./convert.ts";
 import { computeBalances, simplifiedTransfers, type ExpenseInput } from "./balances.ts";
 import { allocate, computeSplit } from "./splits.ts";
 
 test("CNY is a supported currency, stored as CNY (not RMB)", () => {
   assert.ok(isCurrency("CNY"));
-  assert.equal(isCurrency("RMB"), false); // the database and CSV keep the ISO code
+  assert.equal(isCurrency("RMB"), false); // the database keeps the ISO code (exchange rates use it)
   assert.equal(CURRENCIES.filter((c) => c.code === "CNY").length, 1);
 });
 
-test("every currency picker names it RMB", () => {
-  assert.equal(currencyLabel("CNY"), "CNY · Chinese Yuan (RMB)");
-  assert.equal(currencyLabel("CNY", "short"), "CNY (RMB)");
+test("people see RMB, never CNY", () => {
+  assert.equal(shownCode("CNY"), "RMB");
+  assert.equal(shownCode("USD"), "USD");
+  assert.equal(shownCode("XYZ"), "XYZ");
+  assert.equal(currencyLabel("CNY"), "RMB · Chinese Yuan");
+  assert.equal(currencyLabel("CNY", "short"), "RMB");
   assert.equal(currencyLabel("USD"), "USD · US Dollar"); // others unchanged
   assert.equal(currencyLabel("USD", "short"), "USD");
   assert.equal(currencyLabel("XYZ"), "XYZ");

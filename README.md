@@ -24,7 +24,7 @@ Pushing to `main` on GitHub deploys to production automatically.
   editable display name and default currency.
 - **Groups**: create (auto 6-character join code) or join by code; rename, set a default currency,
   regenerate the code, remove settled members, leave (must be settled), delete (creator only).
-- **Currencies**: 26, including the Chinese yuan (CNY, labelled RMB in every picker). Amounts can be typed with
+- **Currencies**: 26, including the Chinese yuan, shown as RMB everywhere (stored as its ISO code CNY). Amounts can be typed with
   a currency mark after the number, the way people write them: 88元, 88 RMB, 1500円, 100€.
 - **Expenses**: description, amount, currency, payer, category, date, notes. Split equally among any
   subset, by exact amounts, by percentages, by shares, or **itemized** (items per person, tax and tip

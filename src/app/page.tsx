@@ -8,7 +8,7 @@ import { computeBalances, netFor } from "@/lib/balances";
 import { convertMinor } from "@/lib/convert";
 import { buildFriends, MEMBER_SELECT } from "@/lib/friend-data";
 import type { Friend } from "@/lib/friends";
-import { formatMoney } from "@/lib/money";
+import { formatMoney, shownCode } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { CreateGroupForm, JoinGroupForm } from "./groups/group-forms";
@@ -115,7 +115,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
             Overall: {overall === 0 ? "settled up" : overall > 0 ? "you are owed" : "you owe"}{" "}
             {overall !== 0 && <b className={overall > 0 ? "text-brand-600" : "text-owe"}>≈ {formatMoney(Math.abs(overall), home)}</b>}
             <span className="block text-xs text-gray-400">
-              Converted to {home} at today&apos;s rates ·{" "}
+              Converted to {shownCode(home)} at today&apos;s rates ·{" "}
               <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>
             </span>
           </p>

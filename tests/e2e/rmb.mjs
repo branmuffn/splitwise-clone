@@ -1,5 +1,5 @@
-// RMB (Brian, 2026-12-11: "add RMB ... make sure it's fully integrated and working"). The yuan is stored as CNY (its ISO
-// code) and every picker says "RMB". This walks a whole trip in yuan through the real forms: group, expenses typed the
+// RMB (Brian, 2026-12-11: "add RMB ... make sure it's fully integrated and working"; then "change CNY to RMB"). The yuan
+// is stored as CNY (its ISO code, needed for exchange rates) and people see "RMB" everywhere: pickers, headers, CSV. This walks a whole trip in yuan through the real forms: group, expenses typed the
 // usual ways (300元, RMB 88.80, 40 RMB), a dollar expense beside them, the converted view, filter, CSV, a payment,
 // profile and settings. Accounts are name-only "E2E ..." ones; the nightly cleanup removes them after a day.
 import { Browser, check, failureCount, memberIds, run, step } from "./helpers.mjs";
@@ -26,18 +26,18 @@ const selected = (html, value) => new RegExp(`<option[^>]*value="${value}"[^>]*s
 await step("a group in yuan", async () => {
   await L.submit("/start", "name", { name: lin });
   r = await L.get("/");
-  check("new group picker says RMB", option(r.html, "CNY", "CNY · Chinese Yuan (RMB)"), (/<option[^>]*value="CNY"[^>]*>[^<]*/.exec(r.html) ?? [""])[0]);
+  check("new group picker says RMB", option(r.html, "CNY", "RMB · Chinese Yuan"), (/<option[^>]*value="CNY"[^>]*>[^<]*/.exec(r.html) ?? [""])[0]);
   r = await L.submit("/", "name", { name: `Beijing ${run}`, currency: "CNY" });
   gid = r.url.pathname.split("/")[2]; g = `/groups/${gid}`;
   code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
-  check("group created with CNY default", r.text.includes("· CNY") && Boolean(code), r.text.slice(0, 300));
+  check("group created, header says RMB", r.text.includes("· RMB") && !r.text.includes("CNY") && Boolean(code), r.text.slice(0, 300));
   r = await W.submit(`/join/${code}`, "name", { name: wei });
   check("Wei joined", r.url.pathname === g, r.url.href);
 });
 
 await step("expense form: RMB in the picker, yuan preselected", async () => {
   r = await L.get(`${g}/expenses/new`);
-  check("expense picker says CNY (RMB)", option(r.html, "CNY", "CNY (RMB)"));
+  check("expense picker says RMB", option(r.html, "CNY", "RMB"));
   check("group's yuan preselected", selected(r.html, "CNY"));
   check("other currencies unchanged", option(r.html, "USD", "USD") && option(r.html, "JPY", "JPY"));
 });
@@ -62,35 +62,36 @@ await step("dollars beside yuan, converted view, filter, CSV", async () => {
   check("USD expense added", r.text.includes("Visa fee"));
   r = await L.get(g);
   check("balances kept per currency", /You are owed CN¥145\.60/.test(r.text) && /You owe \$15\.00/.test(r.text), r.text.slice(0, 600));
-  check("'All in CNY' toggle shown", r.text.includes("All in CNY"));
+  check("'All in RMB' toggle shown", r.text.includes("All in RMB"));
+  check("no CNY anywhere on the group page", !r.text.includes("CNY"));
   r = await L.get(`${g}?view=converted`);
-  const converted = r.text.includes("converted to CNY at today's rates");
+  const converted = r.text.includes("converted to RMB at today's rates");
   check("converted view in yuan (today's rate)", converted && /≈\s*CN¥/.test(r.text), r.text.slice(0, 600));
   r = await L.get(`${g}?currency=CNY`);
   check("currency filter: yuan only", r.text.includes("Hotpot") && r.text.includes("Taxi") && !r.text.includes("Visa fee"));
-  check("filter picker says CNY (RMB)", option(r.html, "CNY", "CNY (RMB)"));
+  check("filter picker says RMB", option(r.html, "CNY", "RMB"));
   const csv = await L.request(`${g}/export`);
   const lines = csv.html.replace(/^\uFEFF/, "").trim().split("\r\n");
   const hotpot = lines.find((l) => l.includes("Hotpot")) ?? "";
-  check("CSV keeps the CNY code and the amount", hotpot.includes(",CNY,") && hotpot.includes("300.00"), hotpot);
+  check("CSV says RMB with the amount", hotpot.includes(",RMB,") && hotpot.includes("300.00") && !csv.html.includes("CNY"), hotpot);
   check("CSV has both currencies", lines.some((l) => l.includes("Visa fee") && l.includes(",USD,")));
 });
 
 await step("profile and group settings", async () => {
   r = await L.get("/profile");
-  check("profile picker says RMB", option(r.html, "CNY", "CNY · Chinese Yuan (RMB)"));
+  check("profile picker says RMB", option(r.html, "CNY", "RMB · Chinese Yuan"));
   r = await L.submit("/profile", "currency", { name: lin, currency: "CNY" });
   r = await L.get("/profile");
   check("yuan saved as default currency", selected(r.html, "CNY"));
   r = await L.get("/");
-  check("home overall total converted to yuan", /Overall: you (are owed|owe) ≈ CN¥[\d,]+\.\d\d/.test(r.text) && r.text.includes("Converted to CNY at today's rates"), r.text.slice(0, 500));
+  check("home overall total converted to yuan", /Overall: you (are owed|owe) ≈ CN¥[\d,]+\.\d\d/.test(r.text) && r.text.includes("Converted to RMB at today's rates"), r.text.slice(0, 500));
   r = await L.get(`${g}/settings`);
-  check("group settings picker says RMB, CNY selected", option(r.html, "CNY", "CNY · Chinese Yuan (RMB)") && selected(r.html, "CNY"));
+  check("group settings picker says RMB, yuan selected", option(r.html, "CNY", "RMB · Chinese Yuan") && selected(r.html, "CNY"));
 });
 
 await step("pay back in yuan", async () => {
   r = await W.get(`${g}/settle`);
-  check("payment picker says CNY (RMB)", option(r.html, "CNY", "CNY (RMB)"));
+  check("payment picker says RMB", option(r.html, "CNY", "RMB"));
   r = await W.submit(`${g}/settle`, "from_user", { from_user: ids[wei], to_user: ids[lin], amount: "145.60元", currency: "CNY", paid_on: "2026-12-11", note: "WeChat Pay" });
   check("payment 145.60元 recorded", r.url.pathname === g, r.url.href + " " + r.text.slice(0, 300));
   r = await L.get(g);
