@@ -79,3 +79,37 @@ export function SettleForm({
     </form>
   );
 }
+
+// Second look point 4 (2026-12-16): one tap records a suggested payment ("You pay Sam $20.00" -> Mark as paid). It posts
+// the same fields as the form above to the same recordPayment action, dated today in the viewer's own timezone.
+export function MarkPaidButton({
+  action: recordAction,
+  payment,
+  label,
+}: {
+  action: (prev: FormState, formData: FormData) => Promise<FormState>;
+  payment: { from: string; to: string; amount: string; currency: string; date: string };
+  label: string;
+}) {
+  const [state, action, pending] = useActionState(recordAction, undefined);
+  const [date, setDate] = useState(payment.date);
+  useEffect(() => {
+    const d = new Date();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's timezone
+    setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
+  }, []);
+  return (
+    <form action={action} className="inline-flex flex-col items-end gap-1">
+      <input type="hidden" name="from_user" value={payment.from} />
+      <input type="hidden" name="to_user" value={payment.to} />
+      <input type="hidden" name="amount" value={payment.amount} />
+      <input type="hidden" name="currency" value={payment.currency} />
+      <input type="hidden" name="paid_on" value={date} />
+      <input type="hidden" name="note" value="" />
+      <Button type="submit" variant="secondary" disabled={pending} aria-label={pending ? undefined : label} className="px-3 py-1.5 max-sm:min-h-10 max-sm:px-3.5">
+        {pending ? "Saving…" : "Mark as paid"}
+      </Button>
+      {state?.error && <span role="alert" className="text-xs text-red-600">{state.error}</span>}
+    </form>
+  );
+}

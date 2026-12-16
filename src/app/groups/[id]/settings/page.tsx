@@ -46,7 +46,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
         <GroupSettingsForm action={updateGroupSettings.bind(null, id)} name={group.name} currency={group.default_currency} simplify={group.simplify_debts} />
       </Card>
 
-      <section>
+      <section id="invite">
         <SectionTitle>Invite code</SectionTitle>
         <Card className="flex flex-wrap items-center justify-between gap-3">
           <span className="flex flex-wrap items-center gap-2">

@@ -14,8 +14,11 @@ import { currencyLabel, formatMoney, shownCode, toDecimalString } from "@/lib/mo
 import { getRates } from "@/lib/rates";
 import { reminderText } from "@/lib/remind";
 import { RemindButton } from "@/components/remind-button";
+import { isSolo, nothingLogged, showFullInvite } from "@/lib/group-view";
 import { deletePayment } from "../payment-actions";
 import { CopyCode, InviteLink } from "../copy-code";
+import { AddStandInForm } from "../settings-form";
+import { addStandIn } from "../standin-actions";
 
 // ST-01: a fixed title per page. The group's name would need a second database trip (loadGroup isn't cached).
 export const metadata: Metadata = { title: "Group" };
@@ -34,6 +37,7 @@ const notices: Record<string, string> = {
   "paid=1": "Payment recorded.",
   "joined=1": "You joined the group. Welcome!",
   "claimed=1": "You're in! Everything logged for you is now yours.",
+  "added=1": "Added. They can take over their spot from the invite link.",
 };
 
 // Balances and suggested payments, either per currency or converted into one.
@@ -90,6 +94,11 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const filterQuery = new URLSearchParams(Object.entries(filters).filter(([, v]) => v) as [string, string][]).toString();
+  // Second look (Brian, 2026-12-16): point 1, a group with only you asks "Who are you splitting with?" and an empty group
+  // says "No expenses yet" instead of "settled up"; point 5, the full invite block only while it is needed.
+  const solo = isSolo(members);
+  const empty = nothingLogged(data.expenses, data.payments);
+  const inviteUrl = `${origin}/join/${group.join_code}`;
 
   return (
     <>
@@ -107,16 +116,24 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
               {members.length} {members.length === 1 ? "member" : "members"} · {shownCode(group.default_currency)}
               {group.simplify_debts ? " · simplified debts" : ""}
             </p>
-            <YourBalance view={view} userId={user.id} />
+            <YourBalance view={view} userId={user.id} empty={empty} />
           </div>
-          <div className="sm:text-right">
-            <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Invite friends</p>
-            <div className="flex flex-wrap items-center gap-2 sm:justify-end">
-              <InviteLink url={`${origin}/join/${group.join_code}`} groupName={group.name} />
-              <CopyCode code={group.join_code} />
+          {/* Just you: the invite lives in the "Who are you splitting with?" card below. Someone not joined yet: the full
+              block. Everyone in: one small button; the code and link stay in Settings. */}
+          {solo ? null : showFullInvite(members) ? (
+            <div className="sm:text-right">
+              <p className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500">Invite friends</p>
+              <div className="flex flex-wrap items-center gap-2 sm:justify-end">
+                <InviteLink url={inviteUrl} groupName={group.name} />
+                <CopyCode code={group.join_code} />
+              </div>
+              <Link href={`/groups/${id}/settings#add-person`} className="mt-1.5 -my-2 inline-block py-2 text-sm font-medium text-brand-600 hover:underline">+ Add people by name</Link>
             </div>
-            <Link href={`/groups/${id}/settings#add-person`} className="mt-1.5 -my-2 inline-block py-2 text-sm font-medium text-brand-600 hover:underline">+ Add people by name</Link>
-          </div>
+          ) : (
+            <ButtonLink href={`/groups/${id}/settings#invite`} variant="secondary" className="self-start px-3 py-1.5 max-sm:py-2">
+              Invite
+            </ButtonLink>
+          )}
         </div>
         {/* Phones (Brian picked S2, 2026-11-14): Add expense moves to the round + button, Settle up goes full width, and
             Charts / Activity / Settings become one row of tabs. Tablets and laptops: unchanged. */}
@@ -147,12 +164,26 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
       )}
       {view.note && <p className="-mt-3 text-xs text-gray-500">{view.note}</p>}
 
-      <div className="grid gap-6 sm:grid-cols-2">
-        <Balances data={data} view={view} />
-        <Suggested data={data} view={view} origin={origin} />
-      </div>
+      {solo ? (
+        <Card id="add-people" className="space-y-4">
+          <div>
+            <h2 className="text-lg font-semibold">Who are you splitting with?</h2>
+            <p className="text-sm text-gray-500">Add them by name, or send them the invite link to join.</p>
+          </div>
+          <AddStandInForm action={addStandIn.bind(null, id)} back="group" />
+          <div className="flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4">
+            <InviteLink url={inviteUrl} groupName={group.name} />
+            <CopyCode code={group.join_code} />
+          </div>
+        </Card>
+      ) : (
+        <div className="grid gap-6 sm:grid-cols-2">
+          <Balances data={data} view={view} empty={empty} />
+          <Suggested data={data} view={view} origin={origin} empty={empty} />
+        </div>
+      )}
 
-      <Ledger data={data} filters={filters} keepView={wantConverted} filterQuery={filterQuery} />
+      <Ledger data={data} filters={filters} keepView={wantConverted} filterQuery={filterQuery} solo={solo} />
 
       {/* Phones: a round + button for a new expense, always within thumb reach (Brian picked S2, a bit bigger than the
           mockup), plus room at the bottom so it never covers the last row. Tablets and laptops use the header button. */}
@@ -168,9 +199,9 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
   );
 }
 
-function YourBalance({ view, userId }: { view: BalanceView; userId: string }) {
+function YourBalance({ view, userId, empty }: { view: BalanceView; userId: string; empty: boolean }) {
   const mine = view.rows.get(userId) ?? [];
-  if (mine.length === 0) return <p className="mt-2 text-sm font-medium text-gray-500">You are all settled up.</p>;
+  if (mine.length === 0) return <p className="mt-2 text-sm font-medium text-gray-500">{empty ? "No expenses yet." : "You are all settled up."}</p>;
   return (
     <div className="mt-2 space-y-0.5 text-sm font-medium">
       {mine.map(({ cur, cents }) => (
@@ -184,8 +215,8 @@ function YourBalance({ view, userId }: { view: BalanceView; userId: string }) {
   );
 }
 
-function Balances({ data, view }: { data: GroupData; view: BalanceView }) {
-  const { members, user } = data;
+function Balances({ data, view, empty }: { data: GroupData; view: BalanceView; empty: boolean }) {
+  const { members, user, group } = data;
   return (
     <section>
       <SectionTitle>Balances</SectionTitle>
@@ -206,7 +237,7 @@ function Balances({ data, view }: { data: GroupData; view: BalanceView }) {
                 </span>
               </span>
               <span className="shrink-0 text-right text-sm leading-tight">
-                {lines.length === 0 && <span className="text-gray-400">settled up</span>}
+                {lines.length === 0 && <span className="text-gray-400">{empty ? formatMoney(0, group.default_currency) : "settled up"}</span>}
                 {lines.map(({ cur, cents }) => (
                   <span key={cur} className={`block ${cents > 0 ? "text-brand-600" : "text-owe"} [&+&]:mt-1`}>
                     <span className="block text-xs">{cents > 0 ? "gets back" : "owes"}</span>
@@ -222,7 +253,7 @@ function Balances({ data, view }: { data: GroupData; view: BalanceView }) {
   );
 }
 
-function Suggested({ data, view, origin }: { data: GroupData; view: BalanceView; origin: string }) {
+function Suggested({ data, view, origin, empty }: { data: GroupData; view: BalanceView; origin: string; empty: boolean }) {
   const { user, youOr, group, members } = data;
   const memberOf = (uid: string) => members.find((m) => m.id === uid);
   const me = memberOf(user.id)?.name ?? "me";
@@ -231,7 +262,7 @@ function Suggested({ data, view, origin }: { data: GroupData; view: BalanceView;
       <SectionTitle>{view.converted || group.simplify_debts ? "Suggested payments" : "Who owes whom"}</SectionTitle>
       <Card className="p-0">
         {view.transfers.length === 0 ? (
-          <p className="px-5 py-6 text-center text-gray-500">Everyone is settled up 🎉</p>
+          <p className="px-5 py-6 text-center text-gray-500">{empty ? "No expenses yet" : "Everyone is settled up 🎉"}</p>
         ) : (
           <ul className="divide-y divide-gray-100">
             {view.transfers.map((t) => {
@@ -266,7 +297,7 @@ function Suggested({ data, view, origin }: { data: GroupData; view: BalanceView;
                       />
                     )}
                     <Link href={settleUrl} className="tap-pad rounded-md px-2 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50 max-sm:inline-flex max-sm:min-h-10 max-sm:items-center max-sm:rounded-lg max-sm:border max-sm:border-current max-sm:px-3.5 max-sm:text-sm">
-                      Record
+                      Mark paid
                     </Link>
                   </span>
                 </li>
@@ -339,7 +370,7 @@ type Row =
   | { kind: "expense"; date: string; created: string; e: GroupData["expenses"][number] }
   | { kind: "payment"; date: string; created: string; p: GroupData["payments"][number] };
 
-function Ledger({ data, filters, keepView, filterQuery }: { data: GroupData; filters: LedgerFilters; keepView: boolean; filterQuery: string }) {
+function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupData; filters: LedgerFilters; keepView: boolean; filterQuery: string; solo: boolean }) {
   const { group, youOr, user } = data;
   const expenses = filterExpenses(data.expenses, filters);
   const payments = filterPayments(data.payments, filters);
@@ -378,7 +409,7 @@ function Ledger({ data, filters, keepView, filterQuery }: { data: GroupData; fil
       )}
       {rows.length === 0 ? (
         <Card className="text-center text-gray-500">
-          {filtered ? "Nothing matches these filters." : (
+          {filtered ? "Nothing matches these filters." : solo ? "No expenses yet. Add the people you split with first." : (
             <>
               No expenses yet.{" "}
               <Link href={`/groups/${group.id}/expenses/new`} className="font-semibold text-brand-600 hover:underline">

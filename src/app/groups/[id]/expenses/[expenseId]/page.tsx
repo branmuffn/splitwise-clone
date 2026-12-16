@@ -9,7 +9,7 @@ import { Avatar, BackLink, ButtonLink, Card, FormMessage, SectionTitle, formatDa
 import { categoryOf } from "@/lib/categories";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
-import { SPLIT_TYPES } from "@/lib/splits";
+import { splitHeading } from "@/lib/splits";
 import { createClient } from "@/lib/supabase/server";
 import { addComment, deleteComment, deleteExpense, stopRepeating } from "../../../expense-actions";
 import { CommentForm } from "../../../comment-form";
@@ -110,9 +110,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
       </Card>
 
       <section>
-        <SectionTitle>
-          Split {SPLIT_TYPES.find((t) => t.value === e.split_type)?.label.toLowerCase()}
-        </SectionTitle>
+        <SectionTitle>{splitHeading(e.split_type)}</SectionTitle>
         <Card className="divide-y divide-gray-100 p-0">
           <div className="flex items-center gap-3 px-5 py-3">
             <Avatar name={youOr(e.paid_by)} id={e.paid_by} />

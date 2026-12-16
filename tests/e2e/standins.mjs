@@ -35,12 +35,19 @@ await step("Brian starts a trip and adds two people who haven't joined", async (
   r = await B.submit("/", "name", { name: `Trip ${run}`, currency: "USD" });
   g = r.url.pathname;
   code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
-  check("group page links to adding people by name", r.html.includes(`href="${g}/settings#add-person"`));
+  // Second look point 1 (2026-12-16): a group with only you asks "Who are you splitting with?" with add-by-name inline.
+  check("just-you group asks who you split with", r.text.includes("Who are you splitting with?") && r.html.includes('id="add-person"') && !r.text.includes("Who owes whom"), r.text.slice(0, 400));
   r = await addPerson(B, "   ");
   check("empty name rejected", r.text.includes("Please enter your name."));
-  r = await addPerson(B, sam);
-  check("stand-in added", r.url.pathname === `${g}/settings` && r.text.includes("Added. They can take over their spot"), r.text.slice(0, 200));
-  await addPerson(B, riley);
+  const gp = await B.get(g);
+  const inline = B.forms(gp.html).find((f) => f.includes('id="add-person"') && f.includes('name="back"'));
+  if (!inline) throw new Error("no inline add-person form on the group page");
+  r = await B.post(gp.url.pathname, inline, { name: sam });
+  check("added from the group page, back on the group page", r.url.pathname === g && r.text.includes("Added. They can take over their spot"), r.url.href);
+  // Point 5: someone not joined yet, so the full invite block stays.
+  check("full invite block while someone hasn't joined", r.text.includes("Invite friends") && r.text.includes("Copy invite link"));
+  r = await addPerson(B, riley);
+  check("stand-in added from settings", r.url.pathname === `${g}/settings` && r.text.includes("Added. They can take over their spot"), r.text.slice(0, 200));
   r = await B.get(`${g}/settings`);
   check("both show as not joined yet", (r.text.match(/not joined yet/g) ?? []).length === 2 && r.text.includes(sam) && r.text.includes(riley));
   r = await B.get(g);
@@ -52,7 +59,7 @@ await step("Brian starts a trip and adds two people who haven't joined", async (
 await step("Brian logs and splits everything on his own", async () => {
   await addExpense(B, "House", "90", brian, [brian, sam, riley]);       // each owes 30
   await addExpense(B, "Groceries", "30", sam, [brian, sam]);           // Sam paid; Brian and Sam 15 each
-  r = await B.submit(`${g}/settle`, "from_user", { from_user: ids[riley], to_user: ids[brian], amount: "10", currency: "USD", paid_on: "2026-11-15", note: "" });
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids[riley], to_user: ids[brian], amount: "10", currency: "USD", paid_on: "2026-11-15", note: "" });
   r = await B.get(g);
   check("Brian gets back $35", bal(r.text, brian) === "gets back $35.00", bal(r.text, brian));
   check("Sam owes $15", bal(r.text, sam) === "owes $15.00", bal(r.text, sam));
@@ -88,6 +95,8 @@ await step("Riley joins with an email account, then taps That's me", async () =>
   check("Riley took over", r.url.pathname === g && r.text.includes("Everything logged for you is now yours"), r.url.href);
   check("Riley owes $20, payment kept", bal(r.text, rileyReal) === "owes $20.00", bal(r.text, rileyReal));
   check("3 members, nobody waiting", r.text.includes("3 members") && !r.text.includes("not joined yet"));
+  // Point 5: everyone has joined, so one small Invite button (code and link stay in Settings).
+  check("small Invite button once everyone joined", !r.text.includes("Invite friends") && r.html.includes(`href="${g}/settings#invite"`));
   r = await B.get(g);
   check("Brian still gets back $35", bal(r.text, brian) === "gets back $35.00", bal(r.text, brian));
   check("Remind emails Riley (has an email)", /href="mailto:[^"]+"/.test(r.html));
