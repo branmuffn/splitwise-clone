@@ -103,7 +103,6 @@ export function ExpenseForm({
     const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's timezone
     setToday(local);
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- same reason
     if (!expenseId) setDate(local);
   }, [expenseId]);
 
