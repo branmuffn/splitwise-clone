@@ -27,6 +27,8 @@ export async function addStandIn(groupId: string, _prev: FormState, formData: Fo
   const { error: addError } = await supabase.rpc("add_standin", { gid: groupId, sid: data.user.id });
   await throwaway.auth.signOut(); // nobody keeps the stand-in's session
   if (addError) return { error: addError.message };
+  // Added from the group page's "Who are you splitting with?" card: go back there (second look point 1, 2026-12-16).
+  if (formData.get("back") === "group") redirect(`/groups/${groupId}?added=1`);
   redirect(`/groups/${groupId}/settings?saved=standin#members`);
 }
 

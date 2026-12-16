@@ -84,6 +84,11 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   }
 
   const notice = sp.left ? "You left the group." : sp.deleted ? "Group deleted." : null;
+  // Second look point 1 (Brian, 2026-12-16): with no groups yet, "Start a new group" comes first. The $0.00 totals and
+  // the Groups (0) / Friends (0) tabs only show once there is something to total.
+  const noGroups = (groups ?? []).length === 0;
+  // A group where nothing was logged says "no expenses yet", not "settled up".
+  const logged = new Set([...(expenses ?? []).map((e) => e.group_id), ...(payments ?? []).map((p) => p.group_id)]);
 
   return (
     <>
@@ -101,88 +106,93 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </div>
       )}
 
-      <Card className="grid grid-cols-2 divide-x divide-gray-100 p-0 text-center">
-        <div className="px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
-          <p className="mt-1 text-lg font-semibold text-brand-600">{list(owed)}</p>
+      {noGroups ? (
+        <div className="grid gap-4 sm:grid-cols-2">
+          <CreateGroupForm defaultCurrency={user.defaultCurrency} />
+          <JoinGroupForm />
         </div>
-        <div className="px-4 py-4">
-          <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You owe</p>
-          <p className="mt-1 text-lg font-semibold text-owe">{list(owe)}</p>
-        </div>
-        {overall !== null && (
-          <p className="col-span-2 border-t border-gray-100 px-4 py-2 text-sm text-gray-600">
-            Overall: {overall === 0 ? "settled up" : overall > 0 ? "you are owed" : "you owe"}{" "}
-            {overall !== 0 && <b className={overall > 0 ? "text-brand-600" : "text-owe"}>≈ {formatMoney(Math.abs(overall), home)}</b>}
-            <span className="block text-xs text-gray-400">
-              Converted to {shownCode(home)} at today&apos;s rates ·{" "}
-              <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>
-            </span>
-          </p>
-        )}
-      </Card>
+      ) : (
+        <>
+          <Card className="grid grid-cols-2 divide-x divide-gray-100 p-0 text-center">
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
+              <p className="mt-1 text-lg font-semibold text-brand-600">{list(owed)}</p>
+            </div>
+            <div className="px-4 py-4">
+              <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You owe</p>
+              <p className="mt-1 text-lg font-semibold text-owe">{list(owe)}</p>
+            </div>
+            {overall !== null && (
+              <p className="col-span-2 border-t border-gray-100 px-4 py-2 text-sm text-gray-600">
+                Overall: {overall === 0 ? "settled up" : overall > 0 ? "you are owed" : "you owe"}{" "}
+                {overall !== 0 && <b className={overall > 0 ? "text-brand-600" : "text-owe"}>≈ {formatMoney(Math.abs(overall), home)}</b>}
+                <span className="block text-xs text-gray-400">
+                  Converted to {shownCode(home)} at today&apos;s rates ·{" "}
+                  <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>
+                </span>
+              </p>
+            )}
+          </Card>
 
-      <section>
-        <h2 className="sr-only">{tab === "friends" ? "Your friends" : "Your groups"}</h2>
-        <nav aria-label="Groups or friends" className="mb-3 flex gap-1.5 rounded-xl bg-gray-100 p-1">
-          {([
-            ["groups", "/", `Groups (${groups?.length ?? 0})`],
-            ["friends", "/?tab=friends", `Friends (${friends.length})`],
-          ] as const).map(([key, href, label]) => (
-            <Link
-              key={key}
-              href={href}
-              aria-current={tab === key ? "page" : undefined}
-              className={`flex-1 rounded-lg px-3 py-2.5 text-center font-semibold transition ${tab === key ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"}`}
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
-        {tab === "friends" ? (
-          <FriendList friends={friends} />
-        ) : groups && groups.length > 0 ? (
-          <Card className="divide-y divide-gray-100 p-0">
-            {groups.map((g) => {
-              const lines = perGroup.get(g.id) ?? [];
-              return (
-                <Link key={g.id} href={`/groups/${g.id}`} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
-                  <span className="flex min-w-0 items-center gap-3">
-                    <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
-                      {g.name.charAt(0).toUpperCase()}
-                    </span>
-                    <span className="min-w-0">
-                      <span className="block break-words hyphens-auto font-medium">{g.name}</span>
-                      <span className="text-xs text-gray-500">{g.group_members[0]?.count ?? 0} members</span>
-                    </span>
-                  </span>
-                  <span className="shrink-0 text-right text-sm max-sm:w-full max-sm:pl-13 max-sm:text-left">
-                    {lines.length === 0 ? (
-                      <span className="text-gray-400">settled up</span>
-                    ) : (
-                      lines.map(({ currency, cents }) => (
-                        <span key={currency} className={`block ${cents > 0 ? "text-brand-600" : "text-owe"}`}>
-                          {cents > 0 ? "you are owed " : "you owe "}
-                          <b>{formatMoney(Math.abs(cents), currency)}</b>
-                        </span>
-                      ))
-                    )}
-                  </span>
+          <section>
+            <h2 className="sr-only">{tab === "friends" ? "Your friends" : "Your groups"}</h2>
+            <nav aria-label="Groups or friends" className="mb-3 flex gap-1.5 rounded-xl bg-gray-100 p-1">
+              {([
+                ["groups", "/", `Groups (${groups?.length ?? 0})`],
+                ["friends", "/?tab=friends", `Friends (${friends.length})`],
+              ] as const).map(([key, href, label]) => (
+                <Link
+                  key={key}
+                  href={href}
+                  aria-current={tab === key ? "page" : undefined}
+                  className={`flex-1 rounded-lg px-3 py-2.5 text-center font-semibold transition ${tab === key ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"}`}
+                >
+                  {label}
                 </Link>
-              );
-            })}
-          </Card>
-        ) : (
-          <Card className="text-center text-gray-500">
-            You&apos;re not in any groups yet. Create one or join with a code below.
-          </Card>
-        )}
-      </section>
+              ))}
+            </nav>
+            {tab === "friends" ? (
+              <FriendList friends={friends} />
+            ) : (
+              <Card className="divide-y divide-gray-100 p-0">
+                {(groups ?? []).map((g) => {
+                  const lines = perGroup.get(g.id) ?? [];
+                  return (
+                    <Link key={g.id} href={`/groups/${g.id}`} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+                      <span className="flex min-w-0 items-center gap-3">
+                        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
+                          {g.name.charAt(0).toUpperCase()}
+                        </span>
+                        <span className="min-w-0">
+                          <span className="block break-words hyphens-auto font-medium">{g.name}</span>
+                          <span className="text-xs text-gray-500">{g.group_members[0]?.count ?? 0} {g.group_members[0]?.count === 1 ? "member" : "members"}</span>
+                        </span>
+                      </span>
+                      <span className="shrink-0 text-right text-sm max-sm:w-full max-sm:pl-13 max-sm:text-left">
+                        {lines.length === 0 ? (
+                          <span className="text-gray-400">{logged.has(g.id) ? "settled up" : "no expenses yet"}</span>
+                        ) : (
+                          lines.map(({ currency, cents }) => (
+                            <span key={currency} className={`block ${cents > 0 ? "text-brand-600" : "text-owe"}`}>
+                              {cents > 0 ? "you are owed " : "you owe "}
+                              <b>{formatMoney(Math.abs(cents), currency)}</b>
+                            </span>
+                          ))
+                        )}
+                      </span>
+                    </Link>
+                  );
+                })}
+              </Card>
+            )}
+          </section>
 
-      <div className="grid gap-4 sm:grid-cols-2">
-        <CreateGroupForm defaultCurrency={user.defaultCurrency} />
-        <JoinGroupForm />
-      </div>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <CreateGroupForm defaultCurrency={user.defaultCurrency} />
+            <JoinGroupForm />
+          </div>
+        </>
+      )}
     </>
   );
 }
