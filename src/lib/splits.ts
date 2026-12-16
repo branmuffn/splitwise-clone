@@ -4,13 +4,21 @@
 import { formatMoney, parseAmount } from "./money.ts";
 
 export type SplitType = "equal" | "exact" | "percent" | "shares" | "itemized";
-export const SPLIT_TYPES: { value: SplitType; label: string }[] = [
-  { value: "equal", label: "Equally" },
-  { value: "exact", label: "Exact" },
-  { value: "percent", label: "Percent" },
-  { value: "shares", label: "Shares" },
-  { value: "itemized", label: "Itemized" },
+// Second look (Brian, 2026-12-16): plain labels that match each other ("Exact" and "Shares" weren't obvious to a new user),
+// and one short line under the tabs that says what the picked type does.
+export const SPLIT_TYPES: { value: SplitType; label: string; hint: string }[] = [
+  { value: "equal", label: "Equally", hint: "Everyone ticked pays the same part." },
+  { value: "exact", label: "By amount", hint: "Type how much each person pays." },
+  { value: "percent", label: "By %", hint: "Type each person's part in %. They add up to 100%." },
+  { value: "shares", label: "By shares", hint: "2 shares pays twice as much as 1 share." },
+  { value: "itemized", label: "By item", hint: "Add each item and tick who had it." },
 ];
+
+// Heading on the expense page: "Split equally", "Split by amount", "Split by shares" (was "Split exact", "Split shares").
+export function splitHeading(type: string): string {
+  const t = SPLIT_TYPES.find((x) => x.value === type);
+  return t ? `Split ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}` : "Split";
+}
 
 export type Share = { user_id: string; share_cents: number };
 export type SplitResult = { ok: true; shares: Share[] } | { ok: false; error: string };

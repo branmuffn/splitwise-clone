@@ -3,8 +3,9 @@
 import { useActionState, useEffect, useMemo, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Announce } from "@/components/announce";
-import { Avatar, Button, Card, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
-import { CATEGORIES } from "@/lib/categories";
+import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
+import { CATEGORIES, categoryOf } from "@/lib/categories";
+import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
 import { CURRENCIES, currencyLabel, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 import { computeItemized, computeSplit, SPLIT_TYPES, type SplitType } from "@/lib/splits";
@@ -78,14 +79,32 @@ export function ExpenseForm({
   const [tax, setTax] = useState(defaults.tax);
   const [tip, setTip] = useState(defaults.tip);
   const [receiptNote, setReceiptNote] = useState("");
+  const [category, setCategory] = useState(defaults.category);
+  const [repeat, setRepeat] = useState(defaults.repeat);
+  // "Today" in the summary of "More details". New expenses start on the server's today; the effect below swaps in the
+  // viewer's own day.
+  const [today, setToday] = useState(expenseId ? "" : defaults.date);
+  // Second look point 2 (Brian, 2026-12-16): the optional fields are folded under "More details". It opens by itself when
+  // editing an expense that uses them, and when the error after saving is about one of them.
+  const foldedError = /date|categor|notes|repeat|receipt/i.test(state?.error ?? "");
+  const [moreOpen, setMoreOpen] = useState(
+    () =>
+      foldedError ||
+      moreDetailsInUse(Boolean(expenseId), { category: defaults.category, notes: defaults.notes, repeat: defaults.repeat, hasReceipt: defaults.hasReceipt }),
+  );
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- opens the section when a save error is about a field in it
+    if (foldedError) setMoreOpen(true);
+  }, [foldedError, state]);
 
   // New expenses default to today in the viewer's timezone, not the server's.
   useEffect(() => {
-    if (!expenseId) {
-      const d = new Date();
-      // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's timezone
-      setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
-    }
+    const d = new Date();
+    const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's timezone
+    setToday(local);
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- same reason
+    if (!expenseId) setDate(local);
   }, [expenseId]);
 
   const ids = useMemo(() => members.map((m) => m.id), [members]);
@@ -150,33 +169,13 @@ export function ExpenseForm({
             </Select>
           </div>
         </div>
-        <div className="grid gap-3 sm:grid-cols-2">
-          <div>
-            <Label htmlFor="paid_by">Paid by</Label>
-            <Select id="paid_by" name="paid_by" defaultValue={defaults.paidBy}>
-              {members.map((m) => (
-                <option key={m.id} value={m.id}>{m.id === currentUserId ? `${m.name} (you)` : m.name}</option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="category">Category</Label>
-            <Select id="category" name="category" defaultValue={defaults.category}>
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>{c.icon} {c.label}</option>
-              ))}
-            </Select>
-          </div>
-          <div>
-            <Label htmlFor="expense_date">Date</Label>
-            <Input id="expense_date" name="expense_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} required />
-          </div>
-          <div>
-            <Label htmlFor="repeat_interval">Repeat</Label>
-            <Select id="repeat_interval" name="repeat_interval" defaultValue={defaults.repeat}>
-              {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-            </Select>
-          </div>
+        <div>
+          <Label htmlFor="paid_by">Paid by</Label>
+          <Select id="paid_by" name="paid_by" defaultValue={defaults.paidBy}>
+            {members.map((m) => (
+              <option key={m.id} value={m.id}>{m.id === currentUserId ? `${m.name} (you)` : m.name}</option>
+            ))}
+          </Select>
         </div>
       </Card>
 
@@ -189,7 +188,7 @@ export function ExpenseForm({
             </button>
           )}
         </div>
-        <div role="radiogroup" aria-label="Split type" className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 sm:grid-cols-5">
+        <div role="radiogroup" aria-label="Split type" aria-describedby="split-hint" className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 sm:grid-cols-5">
           {SPLIT_TYPES.map((t) => (
             <label
               key={t.value}
@@ -209,6 +208,8 @@ export function ExpenseForm({
             </label>
           ))}
         </div>
+        {/* Second look point 3: one short line says what the picked split type does. */}
+        <p id="split-hint" className="text-sm text-gray-500">{SPLIT_TYPES.find((t) => t.value === splitType)?.hint}</p>
 
         {itemized && (
           <div className="space-y-3">
@@ -221,18 +222,18 @@ export function ExpenseForm({
                   <button
                     type="button"
                     onClick={() => setItems(items.filter((_, k) => k !== i))}
-                    className="rounded-md px-2 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
+                    className="tap-pad rounded-md px-2.5 text-gray-400 hover:bg-gray-100 hover:text-gray-700 disabled:opacity-30"
                     aria-label={`Remove item ${i + 1}`}
                     disabled={items.length === 1}
                   >
                     ✕
                   </button>
                 </div>
-                <div className="mt-2 flex flex-wrap gap-1.5">
+                <div className="mt-2 flex flex-wrap gap-2">
                   {members.map((m) => {
                     const on = item.who.includes(m.id);
                     return (
-                      <label key={m.id} className={`cursor-pointer rounded-full border px-2.5 py-1 text-xs font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-500"}`}>
+                      <label key={m.id} className={`tap-pad cursor-pointer rounded-full border px-3 py-1.5 text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${on ? "border-brand-500 bg-brand-50 text-brand-700" : "border-gray-200 text-gray-500"}`}>
                         <input
                           type="checkbox"
                           name={`item_${i}_who_${m.id}`}
@@ -326,46 +327,86 @@ export function ExpenseForm({
         {(amount > 0 || itemized) && !preview.ok && <p className="text-sm text-owe">{preview.error}</p>}
       </Card>
 
-      <Card className="space-y-4">
-        <div>
-          <Label htmlFor="notes">Notes (optional)</Label>
-          <Textarea id="notes" name="notes" defaultValue={defaults.notes} rows={2} maxLength={1000} />
+      {/* Second look point 2: Category, Date, Repeat, Notes and Receipt fold into one section, so the usual expense is
+          Description, Amount, Paid by, Split and the button. Closed, its fields still go with the form. */}
+      <details
+        open={moreOpen}
+        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
+        className="group rounded-2xl border border-line bg-surface shadow-sm"
+      >
+        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+          <span className="min-w-0">
+            <span className="block font-semibold">More details</span>
+            <span className="block break-words text-sm text-gray-500">
+              {dayLabel(date, today)} · {categoryOf(category).label}
+              {repeat !== "none" && <> · {REPEAT_OPTIONS.find((o) => o.value === repeat)?.label}</>}
+            </span>
+          </span>
+          <Chevron dir="down" className="text-gray-400 transition group-open:rotate-180" />
+        </summary>
+        <div className="space-y-4 border-t border-gray-100 px-5 py-4">
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div>
+              <Label htmlFor="category">Category</Label>
+              <Select id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+                {CATEGORIES.map((c) => (
+                  <option key={c.value} value={c.value}>{c.icon} {c.label}</option>
+                ))}
+              </Select>
+            </div>
+            <div>
+              {/* Not "required": a required field inside a closed section can't be shown, and the browser would block the
+                  save without saying why. The server answers "Choose a date." instead, and the section opens. */}
+              <Label htmlFor="expense_date">Date</Label>
+              <Input id="expense_date" name="expense_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
+            </div>
+            <div>
+              <Label htmlFor="repeat_interval">Repeat</Label>
+              <Select id="repeat_interval" name="repeat_interval" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+                {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+              </Select>
+            </div>
+          </div>
+          <div>
+            <Label htmlFor="notes">Notes (optional)</Label>
+            <Textarea id="notes" name="notes" defaultValue={defaults.notes} rows={2} maxLength={1000} />
+          </div>
+          <div>
+            <Label htmlFor="receipt">Receipt photo or PDF (optional)</Label>
+            <input
+              id="receipt"
+              name="receipt"
+              type="file"
+              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+              className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+              onChange={async (e) => {
+                const input = e.currentTarget;
+                const file = input.files?.[0];
+                if (!file) return setReceiptNote("");
+                const small = await shrinkImage(file);
+                if (small !== file) {
+                  const dt = new DataTransfer();
+                  dt.items.add(small);
+                  input.files = dt.files;
+                }
+                setReceiptNote(
+                  small.size > MAX_RECEIPT_BYTES
+                    ? "That file is over 4 MB. Please choose a smaller one."
+                    : `${small.name} · ${(small.size / 1024).toFixed(0)} KB${small !== file ? " (resized)" : ""}`,
+                );
+              }}
+            />
+            <Announce text={receiptNote} />
+            {receiptNote && <p className="mt-1 text-xs text-gray-500">{receiptNote}</p>}
+            {defaults.hasReceipt && (
+              <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+                <input type="checkbox" name="remove_receipt" className="h-4 w-4 accent-brand-500" />
+                Remove the current receipt
+              </label>
+            )}
+          </div>
         </div>
-        <div>
-          <Label htmlFor="receipt">Receipt photo or PDF (optional)</Label>
-          <input
-            id="receipt"
-            name="receipt"
-            type="file"
-            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
-            className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
-            onChange={async (e) => {
-              const input = e.currentTarget;
-              const file = input.files?.[0];
-              if (!file) return setReceiptNote("");
-              const small = await shrinkImage(file);
-              if (small !== file) {
-                const dt = new DataTransfer();
-                dt.items.add(small);
-                input.files = dt.files;
-              }
-              setReceiptNote(
-                small.size > MAX_RECEIPT_BYTES
-                  ? "That file is over 4 MB. Please choose a smaller one."
-                  : `${small.name} · ${(small.size / 1024).toFixed(0)} KB${small !== file ? " (resized)" : ""}`,
-              );
-            }}
-          />
-          <Announce text={receiptNote} />
-          {receiptNote && <p className="mt-1 text-xs text-gray-500">{receiptNote}</p>}
-          {defaults.hasReceipt && (
-            <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
-              <input type="checkbox" name="remove_receipt" className="h-4 w-4 accent-brand-500" />
-              Remove the current receipt
-            </label>
-          )}
-        </div>
-      </Card>
+      </details>
 
       <FormMessage state={state} />
       <Button type="submit" disabled={pending} className="w-full py-3 text-base">
