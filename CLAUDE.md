@@ -46,7 +46,7 @@ npm run test:e2e       # end-to-end against SITE (default http://localhost:3123)
 
 Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod --yes`.
 
-## One-click demo (Demo Day request from Justin)
+## One-click demo (Demo Day request)
 
 - "✨ Try the demo (no sign-up)" on `/login` and `/signup` (`src/app/auth/demo-button.tsx`) calls
   `startDemo` (`src/app/auth/actions.ts`), which runs `createDemoAccount` in `src/lib/demo.ts`.
