@@ -9,5 +9,5 @@ This block is written and re-added by `next dev` — verify at `node_modules/nex
 <!-- END:nextjs-agent-rules -->
 
 ## Hand-off (any AI agent)
-Read `CLAUDE.md` (project rules apply to every AI), then `~/Projects/portfolio-notes/AGENTS.md` (machines, where everything
-lives, how Brian works, what to update when you finish).
+Read `CLAUDE.md` (project rules apply to every AI), then Brian's private hand-off guide, kept outside this repo (how
+Brian works, what to update when you finish).
