@@ -84,7 +84,8 @@ await step("signup", async () => {
   r = await B.submit("/signup", "email", { name: "Bob", email: email("bob"), password: "testpass123" });
   await C.submit("/signup", "email", { name: "Carol", email: email("carol"), password: "testpass123" });
   await D.submit("/signup", "email", { name: "Dave", email: email("dave"), password: "testpass123" });
-  check("dashboard shows totals card", r.text.includes("You are owed") && r.text.includes("You owe"));
+  // Second look point 1 (2026-12-16): with no groups, "Start a new group" comes first; no $0.00 totals or empty tabs.
+  check("empty home starts with Start a new group", r.text.includes("Start a new group") && !r.text.includes("You are owed") && !r.text.includes("Groups (0)"), r.text.slice(0, 300));
 });
 
 await step("create group", async () => {
@@ -180,16 +181,18 @@ await step("expense detail, edit, delete", async () => {
 
 await step("payments", async () => {
   r = await B.get(`${g}/settle`);
-  check("settle page prefilled with Bob's debt", /value="20\.00"|value="20"/.test(r.html) || r.html.includes("¥1000") || /name="amount"[^>]*value="[\d.]+"/.test(r.html));
+  // Second look point 4: the page is "Settle up", Bob's own suggested payments come first with "Mark as paid".
+  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*You pay Alice/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
   ids = memberIds(r.html);
-  r = await B.submit(`${g}/settle`, "from_user", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" });
+  // "note" picks the "Record a different payment" form (the Mark as paid rows have no note field).
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" });
   check("payment recorded", r.url.pathname === g && r.text.includes("Payment recorded.") && r.text.includes("You paid Alice $20.00"), r.text.slice(0, 300));
   check("USD settled for Bob", !/You owe \$/.test(r.text));
   r = await A.get(g);
   check("Alice no longer owed USD", !/You are owed \$/.test(r.text));
   r = await A.click(g, "Delete");
   check("payment deleted, USD owed again", r.text.includes("Payment deleted.") && /You are owed \$20\.00/.test(r.text));
-  r = await B.submit(`${g}/settle`, "from_user", { from_user: ids.Bob, to_user: ids.Bob, amount: "5", currency: "USD", paid_on: "2026-10-12" });
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Bob, amount: "5", currency: "USD", paid_on: "2026-10-12" });
   check("payment to self rejected", r.html.includes("Payer and recipient must be different people."));
 });
 

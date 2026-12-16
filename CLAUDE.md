@@ -133,6 +133,25 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   "not joined yet" are `whitespace-nowrap`, so they are never cut or split. Row edges are tighter, and the amount label
   sits above the number.
 
+## Second look fixes (Brian approved points 1 to 5, 2026-12-16; branch duet/second-look-fixes-2026-12)
+
+- **Empty states:** home with no groups shows "Start a new group" and "Join with a code" only (no $0.00 totals, no
+  Groups (0) / Friends (0) tabs). A group with only you shows one "Who are you splitting with?" card (add by name inline,
+  Copy invite link, code) instead of Balances and Who owes whom; `AddStandInForm back="group"` posts `back=group` so
+  `addStandIn` returns to the group page (`?added=1`). Nothing logged says "No expenses yet", never "settled up".
+- **Add expense:** Description, Amount, Paid by and Split on top; Category, Date ("Today" in the summary), Repeat, Notes
+  and Receipt fold into "More details" (`<details>`), open by itself when editing an expense that uses them
+  (`moreDetailsInUse` in `src/lib/expense-details.ts`) or when the save error is about one of them. The date field is not
+  `required` (a hidden required field blocks saving silently); the server says "Choose a date."
+- **Split labels:** "Equally / By amount / By % / By shares / By item" with a one-line `hint` each (`SPLIT_TYPES`), the
+  expense page heading is `splitHeading()` ("Split by amount"). Itemized chips and the remove button have `tap-pad`.
+- **Settle up:** one name. The page is "Settle up"; suggested payments come first (yours first, the one a link picked at
+  the very top) with one-tap "Mark as paid" (`MarkPaidButton`, same `recordPayment`); the free form is under "Record a
+  different payment" and starts empty unless a link picked a payment. The group page's "Record" is "Mark paid".
+  E2E tests pick the free form with the `note` field (the Mark as paid rows have none).
+- **Invite:** the full invite block shows only while someone added by name hasn't joined; otherwise one small "Invite"
+  button to Settings (`#invite`). Rules in `src/lib/group-view.ts`; guarded by `src/lib/second-look.test.ts`.
+
 ## Accessibility rules (2026-12-08, PR #1; no visible change)
 
 - Every page sets a tab title ("Group settings | Splitwise clone"). Decorative symbols are `aria-hidden`.

@@ -92,11 +92,11 @@ await step("profile and group settings", async () => {
 await step("pay back in yuan", async () => {
   r = await W.get(`${g}/settle`);
   check("payment picker says RMB", option(r.html, "CNY", "RMB"));
-  r = await W.submit(`${g}/settle`, "from_user", { from_user: ids[wei], to_user: ids[lin], amount: "145.60元", currency: "CNY", paid_on: "2026-12-11", note: "WeChat Pay" });
+  r = await W.submit(`${g}/settle`, "note", { from_user: ids[wei], to_user: ids[lin], amount: "145.60元", currency: "CNY", paid_on: "2026-12-11", note: "WeChat Pay" });
   check("payment 145.60元 recorded", r.url.pathname === g, r.url.href + " " + r.text.slice(0, 300));
   r = await L.get(g);
   check("yuan settled, dollars still owed", !/CN¥145\.60/.test(r.text.split("Balances")[0]) && !/You are owed CN¥/.test(r.text) && /You owe \$15\.00/.test(r.text), r.text.slice(0, 600));
-  r = await W.submit(`${g}/settle`, "from_user", { from_user: ids[wei], to_user: ids[lin], amount: "abc元", currency: "CNY", paid_on: "2026-12-11" });
+  r = await W.submit(`${g}/settle`, "note", { from_user: ids[wei], to_user: ids[lin], amount: "abc元", currency: "CNY", paid_on: "2026-12-11" });
   check("bad payment amount refused", r.text.includes("Enter a valid amount."), r.text.slice(0, 300));
 });
 

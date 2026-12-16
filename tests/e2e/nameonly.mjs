@@ -31,6 +31,8 @@ await step("create a group and get its invite link", async () => {
   code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
   link = /data-invite-url="([^"]+)"/.exec(r.html)?.[1];
   check("group page has Copy invite link", r.text.includes("Copy invite link") && Boolean(link) && link.endsWith(`/join/${code}`), link);
+  // Second look point 1 (2026-12-16): no "settled up" praise for a group with nothing in it.
+  check("new group asks who you split with, no settled up", r.text.includes("Who are you splitting with?") && r.text.includes("No expenses yet") && !r.text.includes("settled up"), r.text.slice(0, 400));
 });
 
 await step("a friend joins from the link with a name", async () => {
@@ -39,6 +41,7 @@ await step("a friend joins from the link with a name", async () => {
   check("invite page is public and shows the group", r.url.pathname === path && r.text.includes(`Cabin ${run}`) && r.text.includes("1 member"), r.text.slice(0, 300));
   r = await O.submit(path, "name", { name: omar });
   check("joined and landed in the group", r.url.pathname === g && r.text.includes("You joined the group") && r.text.includes("2 members"), r.url.href);
+  check("two people, nothing logged: No expenses yet", r.text.includes("No expenses yet") && !r.text.includes("Everyone is settled up"), r.text.slice(0, 400));
   r = await O.get(path);
   check("opening the link again says already in", r.text.includes(`You're already in Cabin ${run}`));
   r = await new Browser("x").get(path.toLowerCase());
@@ -53,6 +56,8 @@ await step("email account joins from the link by signing in", async () => {
   const fresh = new Browser("Pat2");
   r = await fresh.submit(path, "password", { email: email("pat"), password: "testpass123" });
   check("signed in and joined", r.url.pathname === g && r.text.includes("3 members"), r.url.href);
+  // Second look point 5: everyone has joined, so the big invite block becomes one small Invite button.
+  check("small Invite button when everyone joined", !r.text.includes("Invite friends") && r.html.includes(`href="${g}/settings#invite"`));
 });
 
 await step("Remind for name-only friends shares a message (no email)", async () => {
@@ -91,6 +96,18 @@ await step("add an email later and keep everything", async () => {
   check("still in the group", r.text.includes(`Cabin ${run}`) && r.text.includes("3 members"));
   r = await O.get(g);
   check("Remind emails Nina now that she has an email", decodeURIComponent(/href="(mailto:[^"]+)"/.exec(r.html)?.[1] ?? "").includes(email("nina")));
+});
+
+// Second look point 4 (2026-12-16): Settle up puts your own suggested payment first, one tap marks it paid.
+await step("Settle up: mark your own suggested payment as paid", async () => {
+  r = await N.get(g);
+  check("group page says Mark paid (not Record)", r.html.includes(">Mark paid<") && !/>\s*Record\s*</.test(r.html));
+  r = await N.get(`${g}/settle`);
+  check("titled Settle up, own payment first", r.text.includes("Settle up") && new RegExp(`Suggested payments\\s*You pay ${omar} \\$15\\.00`).test(r.text), r.text.slice(0, 400));
+  r = await N.click(`${g}/settle`, "Mark as paid");
+  check("one tap records it", r.url.pathname === g && r.text.includes("Payment recorded.") && r.text.includes(`You paid ${omar} $15.00`), r.text.slice(0, 400));
+  r = await O.get(g);
+  check("everyone settled after a real payment", r.text.includes("Everyone is settled up"), r.text.slice(0, 400));
 });
 
 console.log(failureCount() ? `\n${failureCount()} FAILURES` : "\nALL PASS");
