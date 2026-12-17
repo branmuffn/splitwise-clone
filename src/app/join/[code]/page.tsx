@@ -5,14 +5,14 @@ import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { joinByInvite } from "../actions";
 import { JoinForm } from "./join-form";
 
-// Link preview for a shared invite: "Join <group> on Splitwise clone" (the card itself is opengraph-image.tsx).
+// Link preview for a shared invite: "Join <group> on Split Tea" (the card itself is opengraph-image.tsx).
 export async function generateMetadata({ params }: PageProps<"/join/[code]">): Promise<Metadata> {
   const code = decodeURIComponent((await params).code).trim().toUpperCase();
   const supabase = await createClient();
   const name = /^[A-Z0-9]{6}$/.test(code) ? (await supabase.rpc("group_invite_preview", { code })).data?.[0]?.name : undefined;
-  const title = name ? `Join ${name} on Splitwise clone` : "Join a group on Splitwise clone";
+  const title = name ? `Join ${name} on Split Tea` : "Join a group on Split Tea";
   const description = "Tap to join with just your name. No sign-up.";
-  // `absolute`: the title already ends in "Splitwise clone", so skip the layout's "| Splitwise clone" template (ST-01).
+  // `absolute`: the title already ends in "Split Tea", so skip the layout's "| Split Tea" template (ST-01).
   return { title: { absolute: title }, description, openGraph: { title, description }, twitter: { card: "summary_large_image", title, description } };
 }
 

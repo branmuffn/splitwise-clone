@@ -1,7 +1,7 @@
 import { ImageResponse } from "next/og";
 import { Card, OG_SIZE } from "@/lib/og";
 
-export const alt = "Splitwise clone: split costs with friends";
+export const alt = "Split Tea: split costs with friends";
 export const size = OG_SIZE;
 export const contentType = "image/png";
 

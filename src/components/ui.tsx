@@ -2,15 +2,26 @@ import Link from "next/link";
 import type { ComponentProps } from "react";
 import { Announce } from "./announce";
 
-// ST-30 (2026-12-08): screen readers heard "SSplitwiseclone". The "S" badge is decoration (aria-hidden), and the space
-// before "clone" is for them only: a trailing space in a flex item isn't drawn, so the gap-2 spacing looks the same.
+// The tea cup (Brian picked L2, 2026-12-17). Same drawing in the tab icon (app/icon.svg) and link previews (lib/og.tsx).
+export function TeaCup({ className = "" }: { className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" className={className} fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <path d="M5 9h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z" />
+      <path d="M16 10h1.5a2.5 2.5 0 0 1 0 5H16" />
+      <path d="M9 3c-.6 1 .6 2 0 3M12.5 3c-.6 1 .6 2 0 3" />
+    </svg>
+  );
+}
+
+// ST-30 (2026-12-08): the badge is decoration (aria-hidden), so screen readers hear just "Split Tea".
+// Brian 2026-12-17: the app is called Split Tea everywhere (was "Splitwise clone").
 export function Logo({ className = "" }: { className?: string }) {
   return (
     <span className={`inline-flex items-center gap-2 font-semibold tracking-tight ${className}`}>
-      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white text-lg font-bold">
-        S
+      <span aria-hidden className="grid h-8 w-8 place-items-center rounded-lg bg-brand-500 text-white">
+        <TeaCup className="h-5 w-5" />
       </span>
-      Splitwise{" "}<span className="font-normal opacity-70">clone</span>
+      Split Tea
     </span>
   );
 }

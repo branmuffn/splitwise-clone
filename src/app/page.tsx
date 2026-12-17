@@ -18,7 +18,7 @@ import { hideEmailTip } from "./profile/actions";
 // Friends tab changes the title, so screen readers hear that too.
 export async function generateMetadata({ searchParams }: PageProps<"/">): Promise<Metadata> {
   const { tab } = await searchParams;
-  return { title: { absolute: `${tab === "friends" ? "Friends" : "Your groups"} | Splitwise clone` } };
+  return { title: { absolute: `${tab === "friends" ? "Friends" : "Your groups"} | Split Tea` } };
 }
 
 export default function HomePage({ searchParams }: PageProps<"/">) {

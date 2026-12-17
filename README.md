@@ -1,4 +1,6 @@
-# Splitwise clone
+# Split Tea
+
+A cost-splitting app for groups and friends (Splitwise-style).
 
 Frontier Commons build bootcamp, Week 3. Live: https://split-tea.vercel.app
 

@@ -154,7 +154,7 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 
 ## Accessibility rules (2026-12-08, PR #1; no visible change)
 
-- Every page sets a tab title ("Group settings | Splitwise clone"). Decorative symbols are `aria-hidden`.
+- Every page sets a tab title ("Group settings | Split Tea"; renamed from "Splitwise clone" 2026-12-17). Decorative symbols are `aria-hidden`.
 - Delete and Remove buttons name their item ("Remove Sam"); the confirm sheet reads its question when it opens.
 - Toggle states and field hints are read out; the Appearance switch is a group of toggle buttons (`aria-pressed`).
 - Copy results, notices, form errors and a lost live-update connection are announced (live regions).

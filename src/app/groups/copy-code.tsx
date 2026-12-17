@@ -36,7 +36,7 @@ export function InviteLink({ url, groupName }: { url: string; groupName: string 
         type="button"
         data-invite-url={url}
         onClick={async () => {
-          const text = `Join "${groupName}" on Splitwise clone to split costs:`;
+          const text = `Join "${groupName}" on Split Tea to split costs:`;
           if (navigator.share && window.matchMedia("(pointer: coarse)").matches) {
             try { await navigator.share({ title: groupName, text, url }); return; } catch { /* closed: fall through to copy */ }
           }
