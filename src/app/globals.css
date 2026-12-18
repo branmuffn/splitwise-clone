@@ -148,3 +148,27 @@ header :focus-visible:not([data-demo-banner] *) { outline: 2px solid #fff; outli
 html[data-kbd] { scroll-padding-top: 4.5rem }
 html[data-kbd]:has([data-demo-banner]) { scroll-padding-top: 8.5rem }
 @media (width < 40rem) { html[data-kbd] { scroll-padding-bottom: 6rem } }
+
+/* Dropdowns (Brian, 2026-12-18: the browser's own arrow sat almost on the right edge of Currency and Paid by).
+   Our own chevron, 14px in from the edge, with room so long names never run under it. Windows high-contrast mode
+   drops background images, so there the browser's own arrow comes back. */
+select.st-select {
+  appearance: none;
+  -webkit-appearance: none;
+  padding-right: 2.5rem;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%236b7280' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 0.875rem center;
+  background-size: 1.1rem;
+}
+:root[data-theme="dark"] select.st-select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3acb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) select.st-select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='%23a3acb3' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 8l4 4 4-4'/%3E%3C/svg%3E");
+  }
+}
+@media (forced-colors: active) {
+  select.st-select { appearance: auto; -webkit-appearance: auto; padding-right: 0.75rem; }
+}

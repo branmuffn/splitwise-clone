@@ -31,14 +31,15 @@ export function SettleForm({
   return (
     <form action={action}>
       <Card className="space-y-4">
-        <div className="grid grid-cols-[1fr_auto_1fr] items-end gap-2">
+        {/* Stacked on phones so a long name ("Alex (you)") is never cut off by the dropdown arrow (Brian, 2026-12-18). */}
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-2">
           <div>
             <Label htmlFor="from_user">Who paid</Label>
             <Select id="from_user" name="from_user" defaultValue={defaults.from}>
               {members.map((m) => <option key={m.id} value={m.id}>{label(m)}</option>)}
             </Select>
           </div>
-          <span aria-hidden className="pb-3 text-gray-400">→</span>
+          <span aria-hidden className="hidden pb-3 text-gray-400 sm:block">→</span>
           <div>
             <Label htmlFor="to_user">Paid to</Label>
             <Select id="to_user" name="to_user" defaultValue={defaults.to}>

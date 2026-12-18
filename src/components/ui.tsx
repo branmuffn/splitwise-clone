@@ -47,7 +47,7 @@ export function Input({ className = "", ...props }: ComponentProps<"input">) {
 }
 
 export function Select({ className = "", ...props }: ComponentProps<"select">) {
-  return <select className={`${fieldClass} ${className}`} {...props} />;
+  return <select className={`${fieldClass} st-select ${className}`} {...props} />;
 }
 
 export function Textarea({ className = "", ...props }: ComponentProps<"textarea">) {
