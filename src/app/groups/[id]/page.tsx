@@ -7,7 +7,7 @@ import { PageShell } from "@/components/page-shell";
 import { Avatar, BackLink, ButtonLink, Card, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
 import { simplifiedTransfers, type Transfer } from "@/lib/balances";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
-import { convertBalances } from "@/lib/convert";
+import { convertBalances, oneCurrencyTransfers } from "@/lib/convert";
 import { filterExpenses, filterPayments, hasFilters, parseFilters, type LedgerFilters } from "@/lib/filters";
 import { loadGroup, type GroupData } from "@/lib/group-data";
 import { currencyLabel, formatMoney, shownCode, toDecimalString } from "@/lib/money";
@@ -79,7 +79,8 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
         converted: true,
         currency: target,
         rows: new Map(members.map((m) => [m.id, net.get(m.id) ? [{ cur: target, cents: net.get(m.id)! }] : []])),
-        transfers: simplifiedTransfers(new Map([[target, net]])),
+        // Brian 12-18 (2b): the same rows as Settle up's "All in", so its Mark paid settles each currency in full
+        transfers: oneCurrencyTransfers(balances, target, rates.rates) ?? simplifiedTransfers(new Map([[target, net]])),
         note: (
           <>
             Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).{" "}

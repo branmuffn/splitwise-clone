@@ -2,7 +2,7 @@
 // is stored as CNY (its ISO code, needed for exchange rates) and people see "RMB" everywhere: pickers, headers, CSV. This walks a whole trip in yuan through the real forms: group, expenses typed the
 // usual ways (300元, RMB 88.80, 40 RMB), a dollar expense beside them, the converted view, filter, CSV, a payment,
 // profile and settings. Accounts are name-only "E2E ..." ones; the nightly cleanup removes them after a day.
-import { Browser, check, failureCount, memberIds, run, step } from "./helpers.mjs";
+import { Browser, check, failureCount, linkTo, memberIds, run, step } from "./helpers.mjs";
 
 const L = new Browser("Lin"), W = new Browser("Wei");
 const lin = `E2E Lin ${run}`, wei = `E2E Wei ${run}`;
@@ -112,6 +112,12 @@ await step("one-currency Mark as paid settles every currency exactly", async () 
   r = await W.get(`${g}/settle`);
   const top = r.text.split("Record a different payment")[0];
   check("one row for the pair, in RMB", (top.match(/≈CN¥/g) ?? []).length === 1, top.slice(0, 500));
+  r = await W.get(`${g}?view=converted`);
+  const mark = linkTo(r.html, "Mark paid")?.replaceAll("&amp;", "&");
+  check("group page All in RMB: Mark paid link", Boolean(mark), r.text.slice(0, 500));
+  r = await W.get(mark);
+  check("picked one-currency row has the in-full Mark as paid; form not filled with the converted amount",
+    r.html.includes('name="parts"') && !/name="amount"[^>]*value="[\d.]+"[^>]*required|required[^>]*value="[\d.]+"[^>]*name="amount"/.test(r.html.split("Record a different payment")[1] ?? ""), r.text.slice(0, 500));
   r = await W.submit(`${g}/settle`, "parts", {});
   check("Mark as paid recorded", r.url.pathname === g, r.url.href + " " + r.text.slice(0, 300));
   r = await L.get(g);

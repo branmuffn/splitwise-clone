@@ -47,6 +47,10 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
   const oneCurrency = rates ? oneCurrencyTransfers(balances, target, rates.rates) : null;
   const transfers = oneCurrency ?? byCurrency;
   const rows = orderSuggestions(transfers, user.id, picked);
+  // A picked one-currency row is paid with its own Mark as paid (each currency in full), so the form below isn't
+  // filled with its converted amount (that would record one payment and leave cents behind).
+  const pickedRow = picked && oneCurrency?.some((r) => r.from === picked.from && r.to === picked.to && r.currency === picked.currency);
+  const formAmount = pickedRow ? "" : amount;
   const partsOf = (t: { from: string; to: string }) =>
     oneCurrency?.find((r) => r.from === t.from && r.to === t.to)?.parts.map(({ from, to, cents, currency }) => ({ from, to, cents, currency }));
   const tab = (on: boolean) =>
@@ -121,11 +125,11 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
           <section>
             <SectionTitle>Record a different payment</SectionTitle>
             <SettleForm
-              key={`${from}-${to}-${amount}-${currency}`}
+              key={`${from}-${to}-${formAmount}-${currency}`}
               action={recordPayment.bind(null, id)}
               members={members}
               currentUserId={user.id}
-              defaults={{ from, to, amount, currency, date: today }}
+              defaults={{ from, to, amount: formAmount, currency, date: today }}
             />
           </section>
         </>
