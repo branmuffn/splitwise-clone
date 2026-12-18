@@ -53,9 +53,12 @@ export class Browser {
     return this.request(pagePath, { method: "POST", body, headers: { Origin: SITE } });
   }
   // Submit the form that contains an input named `marker`.
-  async submit(path, marker, fields = {}) {
+  // last=true takes the last matching form: on Settle up, the "Record a different payment" form comes after the
+  // "Mark as paid" buttons, which carry the same field names (Brian 12-17: found when the first row changed).
+  async submit(path, marker, fields = {}, last = false) {
     const page = await this.get(path);
-    const form = this.forms(page.html).find((f) => f.includes(`name="${marker}"`));
+    const matching = this.forms(page.html).filter((f) => f.includes(`name="${marker}"`));
+    const form = last ? matching.at(-1) : matching[0];
     if (!form) throw new Error(`${this.label}: no form with field ${marker} on ${path}`);
     return this.post(page.url.pathname, form, fields);
   }

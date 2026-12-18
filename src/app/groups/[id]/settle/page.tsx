@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
 import { BackLink, Card, SectionTitle } from "@/components/ui";
+import { needsOneCurrencyChoice, oneCurrencyTransfers } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
 import { orderSuggestions, paymentWords } from "@/lib/group-view";
-import { formatMoney, isCurrency, toDecimalString } from "@/lib/money";
+import { formatMoney, isCurrency, shownCode, toDecimalString } from "@/lib/money";
+import { getRates } from "@/lib/rates";
 import { recordPayment } from "../../payment-actions";
 import { MarkPaidButton, SettleForm } from "../../settle-form";
 
@@ -23,7 +26,7 @@ export default function SettlePage({ params, searchParams }: PageProps<"/groups/
 async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/settle">, "params" | "searchParams">) {
   const { id } = await params;
   const sp = await searchParams;
-  const { group, members, user, transfers, nameOf } = await loadGroup(id);
+  const { group, members, user, transfers: byCurrency, balances, nameOf } = await loadGroup(id);
   const str = (k: string) => (typeof sp[k] === "string" ? (sp[k] as string) : "");
   const isMember = (uid: string) => members.some((m) => m.id === uid);
 
@@ -34,7 +37,18 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
   const currency = isCurrency(str("currency")) ? str("currency") : group.default_currency;
   const amount = /^[\d.]+$/.test(str("amount")) ? str("amount") : "";
   const picked = str("from") ? { from, to, currency } : undefined;
+  // Brian 12-17 (option A): when debts are in more than one currency, settle them all in the group's currency by
+  // default (one payment per person), with "By currency" one tap away. No rates: fall back to by currency, and say so.
+  const target = group.default_currency;
+  const choice = needsOneCurrencyChoice(balances, target);
+  // A "Mark paid" link for one currency's payment (group page, By currency) opens that view, so its row stays on top.
+  const wantByCurrency = str("pay") === "currency" || (picked !== undefined && picked.currency !== target);
+  const rates = choice && !wantByCurrency ? await getRates() : null;
+  const oneCurrency = rates ? oneCurrencyTransfers(balances, target, rates.rates) : null;
+  const transfers = oneCurrency ?? byCurrency;
   const rows = orderSuggestions(transfers, user.id, picked);
+  const tab = (on: boolean) =>
+    `tap-pad rounded-md px-3 py-1 font-medium ${on ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`;
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -47,6 +61,19 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
         <>
           <section>
             <SectionTitle>Suggested payments</SectionTitle>
+            {choice && (
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-gray-500">Pay in:</span>
+                <div className="inline-flex rounded-lg bg-gray-100 p-1">
+                  <Link href={`/groups/${id}/settle`} aria-current={!wantByCurrency ? "true" : undefined} className={tab(!wantByCurrency)}>
+                    All in {shownCode(target)}
+                  </Link>
+                  <Link href={`/groups/${id}/settle?pay=currency`} aria-current={wantByCurrency ? "true" : undefined} className={tab(wantByCurrency)}>
+                    By currency
+                  </Link>
+                </div>
+              </div>
+            )}
             <Card className="p-0">
               {rows.length === 0 ? (
                 <p className="px-5 py-6 text-center text-gray-500">Nothing to settle right now.</p>
@@ -61,7 +88,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                         className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 ${isPicked ? "bg-brand-50" : ""}`}
                       >
                         <span className={`min-w-0 break-words text-sm ${mine ? "font-medium" : ""}`}>
-                          {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{formatMoney(t.cents, t.currency)}</span>
+                          {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{oneCurrency ? "≈" : ""}{formatMoney(t.cents, t.currency)}</span>
                         </span>
                         <MarkPaidButton
                           action={recordPayment.bind(null, id)}
@@ -74,6 +101,15 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                 </ul>
               )}
             </Card>
+            {oneCurrency && rates && (
+              <p className="mt-2 px-1 text-xs text-gray-500">
+                Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).
+                Each payment is recorded in {shownCode(target)}.
+              </p>
+            )}
+            {choice && !wantByCurrency && !oneCurrency && (
+              <p className="mt-2 px-1 text-xs text-owe">Exchange rates are unavailable right now, so payments are shown per currency.</p>
+            )}
             <p className="mt-2 px-1 text-xs text-gray-500">
               Mark as paid only records that money changed hands outside the app. No real payment is made.
             </p>

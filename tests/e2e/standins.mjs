@@ -59,7 +59,7 @@ await step("Brian starts a trip and adds two people who haven't joined", async (
 await step("Brian logs and splits everything on his own", async () => {
   await addExpense(B, "House", "90", brian, [brian, sam, riley]);       // each owes 30
   await addExpense(B, "Groceries", "30", sam, [brian, sam]);           // Sam paid; Brian and Sam 15 each
-  r = await B.submit(`${g}/settle`, "note", { from_user: ids[riley], to_user: ids[brian], amount: "10", currency: "USD", paid_on: "2026-11-15", note: "" });
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids[riley], to_user: ids[brian], amount: "10", currency: "USD", paid_on: "2026-11-15", note: "" }, true);
   r = await B.get(g);
   check("Brian gets back $35", bal(r.text, brian) === "gets back $35.00", bal(r.text, brian));
   check("Sam owes $15", bal(r.text, sam) === "owes $15.00", bal(r.text, sam));

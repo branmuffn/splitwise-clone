@@ -53,9 +53,12 @@ class Browser {
     return this.request(pagePath, { method: "POST", body, headers: { Origin: SITE } });
   }
   // Submit the form that contains an input named `marker`.
-  async submit(path, marker, fields = {}) {
+  // last=true: the last matching form (Settle up's "Record a different payment" comes after the Mark as paid rows,
+  // which carry the same field names; Brian 12-17).
+  async submit(path, marker, fields = {}, last = false) {
     const page = await this.get(path);
-    const form = this.forms(page.html).find((f) => f.includes(`name="${marker}"`));
+    const matching = this.forms(page.html).filter((f) => f.includes(`name="${marker}"`));
+    const form = last ? matching.at(-1) : matching[0];
     if (!form) throw new Error(`${this.label}: no form with field ${marker} on ${path}`);
     return this.post(page.url.pathname, form, fields);
   }
@@ -182,17 +185,17 @@ await step("expense detail, edit, delete", async () => {
 await step("payments", async () => {
   r = await B.get(`${g}/settle`);
   // Second look point 4: the page is "Settle up", Bob's own suggested payments come first with "Mark as paid".
-  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*You pay Alice/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
+  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*(Pay in:\s*All in \w+\s*By currency\s*)?You pay Alice/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
   ids = memberIds(r.html);
-  // "note" picks the "Record a different payment" form (the Mark as paid rows have no note field).
-  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" });
+  // last=true picks the "Record a different payment" form (the Mark as paid rows have the same fields).
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" }, true);
   check("payment recorded", r.url.pathname === g && r.text.includes("Payment recorded.") && r.text.includes("You paid Alice $20.00"), r.text.slice(0, 300));
   check("USD settled for Bob", !/You owe \$/.test(r.text));
   r = await A.get(g);
   check("Alice no longer owed USD", !/You are owed \$/.test(r.text));
   r = await A.click(g, "Delete");
   check("payment deleted, USD owed again", r.text.includes("Payment deleted.") && /You are owed \$20\.00/.test(r.text));
-  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Bob, amount: "5", currency: "USD", paid_on: "2026-10-12" });
+  r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Bob, amount: "5", currency: "USD", paid_on: "2026-10-12" }, true);
   check("payment to self rejected", r.html.includes("Payer and recipient must be different people."));
 });
 

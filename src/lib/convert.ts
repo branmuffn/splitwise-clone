@@ -1,4 +1,5 @@
 // Currency conversion for display. Rates are "units per 1 USD" (open.er-api.com format).
+import { simplifiedTransfers, type Balances, type Transfer } from "./balances.ts";
 import { minorDigits } from "./money.ts";
 
 export type Rates = Record<string, number>;
@@ -37,4 +38,19 @@ export function convertBalances(
     net.set(biggest, net.get(biggest)! - residual);
   }
   return { net, missing };
+}
+
+// Settle up in one currency (Brian, 2026-12-17, option A): does the group owe in more than one currency, or in one that
+// isn't the target? Then the page offers "All in <target>" (the default) or "By currency".
+export function needsOneCurrencyChoice(balances: Balances, target: string): boolean {
+  const used = [...balances].filter(([, inner]) => [...inner.values()].some((c) => c !== 0)).map(([cur]) => cur);
+  return used.length > 1 || (used.length === 1 && used[0] !== target);
+}
+
+// The suggested payments, all in the target currency. null when a currency has no rate: then the page settles by
+// currency instead of silently leaving that money out.
+export function oneCurrencyTransfers(balances: Balances, target: string, rates: Rates): Transfer[] | null {
+  const { net, missing } = convertBalances(balances, target, rates);
+  if (missing.length > 0) return null;
+  return simplifiedTransfers(new Map([[target, net]]));
 }
