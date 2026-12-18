@@ -104,4 +104,19 @@ await step("pay back in yuan", async () => {
   check("bad payment amount refused", r.text.includes("Enter a valid amount."), r.text.slice(0, 300));
 });
 
+// Brian 12-18 (2b): "All in RMB" Mark as paid settles each currency in full, so nothing comes back when rates move.
+await step("one-currency Mark as paid settles every currency exactly", async () => {
+  // Lin owes Wei $15 (USD); now Wei also owes Lin 50元: mixed currencies, opposite directions
+  r = await addExpense(L, "Dumplings", "100元", "CNY", lin, { type: "equal", include: [lin, wei] });
+  check("yuan expense added beside the dollar debt", r.text.includes("Dumplings"));
+  r = await W.get(`${g}/settle`);
+  const top = r.text.split("Record a different payment")[0];
+  check("one row for the pair, in RMB", (top.match(/≈CN¥/g) ?? []).length === 1, top.slice(0, 500));
+  r = await W.submit(`${g}/settle`, "parts", {});
+  check("Mark as paid recorded", r.url.pathname === g, r.url.href + " " + r.text.slice(0, 300));
+  r = await L.get(g);
+  check("both currencies at exactly zero (no $ or CN¥ left owed)", !/You (owe|are owed) (\$|CN¥)/.test(r.text), r.text.slice(0, 600));
+  check("recorded in their own currencies, noted", r.text.includes("Settled all in CNY") || r.text.includes("Settled all in RMB"), r.text.slice(0, 900));
+});
+
 console.log(failureCount() ? `\n${failureCount()} FAILURES` : "\nALL PASS");

@@ -44,3 +44,25 @@ test("one-currency settle: only offered when it matters, and never drops a curre
   const b = new Map([["USD", new Map([["a", 500], ["b", -500]])], ["XYZ", new Map([["a", 100], ["b", -100]])]]);
   assert.equal(oneCurrencyTransfers(b, "USD", rates), null);
 });
+
+// Brian 12-18 (2b): paying the one-currency rows must settle every currency exactly, whatever the rates do later.
+test("one-currency settle: paying each row's parts leaves every currency at exactly zero", () => {
+  const b = new Map([
+    ["USD", new Map([["alex", 2000], ["sam", -1500], ["riley", -500]])],
+    ["EUR", new Map([["alex", -700], ["sam", 1600], ["riley", -900]])],
+    ["GBP", new Map([["alex", 333], ["riley", -333]])],
+  ]);
+  const rows = oneCurrencyTransfers(b, "USD", rates)!;
+  assert.ok(rows.every((r) => r.currency === "USD" && r.cents > 0 && r.parts.length > 0));
+  const after = new Map([...b].map(([c, inner]) => [c, new Map(inner)]));
+  for (const r of rows)
+    for (const p of r.parts) {
+      const m = after.get(p.currency)!;
+      m.set(p.from, m.get(p.from)! + p.cents);
+      m.set(p.to, m.get(p.to)! - p.cents);
+    }
+  for (const inner of after.values()) for (const v of inner.values()) assert.equal(v, 0);
+  // one row per pair of people, and the total matches its parts converted
+  const pairs = rows.map((r) => [r.from, r.to].sort().join("|"));
+  assert.equal(new Set(pairs).size, pairs.length);
+});

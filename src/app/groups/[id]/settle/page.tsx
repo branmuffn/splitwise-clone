@@ -47,6 +47,8 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
   const oneCurrency = rates ? oneCurrencyTransfers(balances, target, rates.rates) : null;
   const transfers = oneCurrency ?? byCurrency;
   const rows = orderSuggestions(transfers, user.id, picked);
+  const partsOf = (t: { from: string; to: string }) =>
+    oneCurrency?.find((r) => r.from === t.from && r.to === t.to)?.parts.map(({ from, to, cents, currency }) => ({ from, to, cents, currency }));
   const tab = (on: boolean) =>
     `tap-pad rounded-md px-3 py-1 font-medium ${on ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`;
   const today = new Date().toISOString().slice(0, 10);
@@ -94,6 +96,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                           action={recordPayment.bind(null, id)}
                           payment={{ from: t.from, to: t.to, amount: toDecimalString(t.cents, t.currency), currency: t.currency, date: today }}
                           label={`Mark as paid: ${paymentWords(t, user.id, nameOf)} ${formatMoney(t.cents, t.currency)}`}
+                          parts={partsOf(t)}
                         />
                       </li>
                     );
@@ -104,7 +107,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
             {oneCurrency && rates && (
               <p className="mt-2 px-1 text-xs text-gray-500">
                 Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).
-                Each payment is recorded in {shownCode(target)}.
+                Mark as paid settles each currency in full, so nothing is left over when rates change.
               </p>
             )}
             {choice && !wantByCurrency && !oneCurrency && (

@@ -86,10 +86,13 @@ export function MarkPaidButton({
   action: recordAction,
   payment,
   label,
+  parts,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   payment: { from: string; to: string; amount: string; currency: string; date: string };
   label: string;
+  // One-currency settle (Brian 12-18, 2b): the pair's debts in their own currencies, recorded together.
+  parts?: { from: string; to: string; cents: number; currency: string }[];
 }) {
   const [state, action, pending] = useActionState(recordAction, undefined);
   const [date, setDate] = useState(payment.date);
@@ -106,6 +109,7 @@ export function MarkPaidButton({
       <input type="hidden" name="currency" value={payment.currency} />
       <input type="hidden" name="paid_on" value={date} />
       <input type="hidden" name="note" value="" />
+      {parts && <input type="hidden" name="parts" value={JSON.stringify(parts)} />}
       <Button type="submit" variant="secondary" disabled={pending} aria-label={pending ? undefined : label} className="px-3 py-1.5 max-sm:min-h-10 max-sm:px-3.5">
         {pending ? "Saving…" : "Mark as paid"}
       </Button>

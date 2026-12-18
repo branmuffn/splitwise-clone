@@ -21,16 +21,34 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
   if (note.length > 200) return { error: "Note is too long." };
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date." };
 
+  // Brian 12-18 (2b): a one-currency "Mark as paid" sends the pair's debts in their own currencies ("parts"), so each
+  // currency settles to exactly zero and no cents come back when rates move. All parts go in one insert.
+  let rows = [{ from_user: from, to_user: to, amount_cents: amount, currency, note: note || null }];
+  const partsRaw = get("parts");
+  if (partsRaw) {
+    let parts: unknown;
+    try {
+      parts = JSON.parse(partsRaw);
+    } catch {
+      return { error: "Couldn't read this payment. Reload the page and try again." };
+    }
+    const ok = (p: unknown): p is { from: string; to: string; cents: number; currency: string } => {
+      const q = p as Record<string, unknown>;
+      return !!q && typeof q.from === "string" && typeof q.to === "string" && q.from !== q.to &&
+        [from, to].includes(q.from) && [from, to].includes(q.to) && isCurrency(String(q.currency)) &&
+        Number.isSafeInteger(q.cents) && (q.cents as number) > 0;
+    };
+    if (!Array.isArray(parts) || parts.length === 0 || parts.length > 20 || !parts.every(ok)) {
+      return { error: "Couldn't read this payment. Reload the page and try again." };
+    }
+    const settledIn = `Settled all in ${currency}`;
+    rows = parts.map((p) => ({ from_user: p.from, to_user: p.to, amount_cents: p.cents, currency: p.currency, note: note || settledIn }));
+  }
+
   const supabase = await createClient();
-  const { error } = await supabase.from("payments").insert({
-    group_id: groupId,
-    from_user: from,
-    to_user: to,
-    amount_cents: amount,
-    currency,
-    note: note || null,
-    paid_on: date,
-  });
+  const { error } = await supabase
+    .from("payments")
+    .insert(rows.map((r) => ({ ...r, group_id: groupId, paid_on: date })));
   if (error) {
     return { error: error.code === "42501" ? "Both people must be members of this group." : error.message };
   }

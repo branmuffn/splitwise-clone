@@ -49,8 +49,25 @@ export function needsOneCurrencyChoice(balances: Balances, target: string): bool
 
 // The suggested payments, all in the target currency. null when a currency has no rate: then the page settles by
 // currency instead of silently leaving that money out.
-export function oneCurrencyTransfers(balances: Balances, target: string, rates: Rates): Transfer[] | null {
-  const { net, missing } = convertBalances(balances, target, rates);
-  if (missing.length > 0) return null;
-  return simplifiedTransfers(new Map([[target, net]]));
+// Brian 12-18 (2b): debts must settle fully, with no cents coming back when rates move. So each row is one PAIR of
+// people: it adds up that pair's per-currency payments (converted, only for showing the total), and "Mark as paid"
+// records those parts in their own currencies. Paying every row leaves every currency at exactly zero.
+export type SettleRow = Transfer & { parts: Transfer[] };
+
+export function oneCurrencyTransfers(balances: Balances, target: string, rates: Rates): SettleRow[] | null {
+  const byPair = new Map<string, { a: string; b: string; total: number; parts: Transfer[] }>();
+  for (const t of simplifiedTransfers(balances)) {
+    const c = convertMinor(t.cents, t.currency, target, rates);
+    if (c === null) return null;
+    const [a, b] = t.from < t.to ? [t.from, t.to] : [t.to, t.from];
+    const key = `${a}|${b}`;
+    const row = byPair.get(key) ?? { a, b, total: 0, parts: [] };
+    row.total += t.from === a ? c : -c; // positive: a pays b
+    row.parts.push(t);
+    byPair.set(key, row);
+  }
+  return [...byPair.values()].map(({ a, b, total, parts }) => {
+    const aPays = total > 0 || (total === 0 && parts[0].from === a);
+    return { from: aPays ? a : b, to: aPays ? b : a, cents: Math.abs(total), currency: target, parts };
+  });
 }
