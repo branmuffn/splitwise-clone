@@ -122,7 +122,7 @@ await step("one-currency Mark as paid settles every currency exactly", async () 
   check("Mark as paid recorded", r.url.pathname === g, r.url.href + " " + r.text.slice(0, 300));
   r = await L.get(g);
   check("both currencies at exactly zero (no $ or CN¥ left owed)", !/You (owe|are owed) (\$|CN¥)/.test(r.text), r.text.slice(0, 600));
-  check("recorded in their own currencies, noted", r.text.includes("Settled all in CNY") || r.text.includes("Settled all in RMB"), r.text.slice(0, 900));
+  check("recorded in their own currencies, noted", r.text.includes("Part of settling up in RMB") && !r.text.includes("CNY"), r.text.slice(0, 900));
 });
 
 console.log(failureCount() ? `\n${failureCount()} FAILURES` : "\nALL PASS");

@@ -2,7 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { decimalsHint, isCurrency, parseAmount } from "@/lib/money";
+import { decimalsHint, isCurrency, parseAmount, shownCode } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
 
 export async function recordPayment(groupId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -41,7 +41,7 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
     if (!Array.isArray(parts) || parts.length === 0 || parts.length > 20 || !parts.every(ok)) {
       return { error: "Couldn't read this payment. Reload the page and try again." };
     }
-    const settledIn = `Settled all in ${currency}`;
+    const settledIn = `Part of settling up in ${shownCode(currency)}`;
     rows = parts.map((p) => ({ from_user: p.from, to_user: p.to, amount_cents: p.cents, currency: p.currency, note: note || settledIn }));
   }
 
