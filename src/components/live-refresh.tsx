@@ -3,6 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
+import { OFFLINE_EVENT } from "@/lib/offline-queue";
 import { Announce } from "./announce";
 
 const TABLES = ["expenses", "expense_splits", "payments", "group_members", "expense_comments", "groups"] as const;
@@ -12,6 +13,15 @@ const TABLES = ["expenses", "expense_splits", "payments", "group_members", "expe
 export function LiveRefresh({ groupId }: { groupId: string }) {
   const router = useRouter();
   const [status, setStatus] = useState<"connecting" | "live" | "offline">("connecting");
+  // Offline (2026-12-20): follow the offline strip's check, so the dot says Offline at once instead of "Live" until
+  // Realtime notices; back online it says Connecting… until Realtime is live again.
+  const [noNet, setNoNet] = useState(false);
+  useEffect(() => {
+    const on = () => setNoNet(Boolean((window as unknown as { __stOffline?: boolean }).__stOffline));
+    window.addEventListener(OFFLINE_EVENT, on);
+    return () => window.removeEventListener(OFFLINE_EVENT, on);
+  }, []);
+  const shown = noNet ? "offline" : status;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
@@ -42,11 +52,11 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
 
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-gray-500" title="Updates appear automatically when others make changes">
-      <span className={`h-2 w-2 rounded-full ${status === "live" ? "bg-brand-500" : status === "offline" ? "bg-gray-300" : "bg-amber-400"}`} />
-      {status === "live" ? "Live" : status === "offline" ? "Offline" : "Connecting…"}
+      <span className={`h-2 w-2 rounded-full ${shown === "live" ? "bg-brand-500" : shown === "offline" ? "bg-gray-300" : "bg-amber-400"}`} />
+      {shown === "live" ? "Live" : shown === "offline" ? "Offline" : "Connecting…"}
       {/* ST-09: speak up only when live updates stop, not "Live" on every page. Absolutely positioned, so the inline-flex
           gap ignores it. */}
-      <Announce text={status === "offline" ? "Live updates stopped. Reload the page to see new changes." : ""} />
+      <Announce text={shown === "offline" ? "Live updates stopped. Reload the page to see new changes." : ""} />
     </span>
   );
 }

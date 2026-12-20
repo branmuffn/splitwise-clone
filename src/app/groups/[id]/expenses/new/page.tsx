@@ -25,6 +25,7 @@ async function NewExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/new"
       <ExpenseForm
         action={saveExpense.bind(null, id, null)}
         expenseId={null}
+        offline={{ groupId: id, base: null }}
         members={members}
         currentUserId={user.id}
         defaults={{

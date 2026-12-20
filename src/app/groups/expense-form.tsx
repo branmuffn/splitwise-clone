@@ -7,6 +7,7 @@ import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Texta
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
 import { CURRENCIES, currencyLabel, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
+import { addToQueue, isOffline } from "@/lib/offline-queue";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 import { computeItemized, computeSplit, fillRemainder, SPLIT_TYPES, type SplitType } from "@/lib/splits";
 
@@ -58,6 +59,7 @@ export function ExpenseForm({
   members,
   currentUserId,
   defaults,
+  offline,
 }: {
   // saveExpense bound to (groupId, expenseId) in the Server Component. Binding a server action
   // inside a client component made no-JS error responses hang, so it's bound on the server.
@@ -66,8 +68,35 @@ export function ExpenseForm({
   members: Member[];
   currentUserId: string;
   defaults: ExpenseDefaults;
+  // Offline saving (Brian, 2026-12-20): which group, and the expense's updated_at when this edit form was opened
+  offline?: { groupId: string; base: string | null };
 }) {
   const [state, action, pending] = useActionState(saveAction, undefined);
+  // With no connection the expense is kept on this phone and sent later (src/components/offline-bar.tsx); the group
+  // page shows it as "⏳ will send". A receipt photo needs a connection, so it's left off (said on the page).
+  // Kept as onSubmit (the form's action stays the server action, so saving still works with no JavaScript).
+  const submit = (ev: React.FormEvent<HTMLFormElement>) => {
+    if (offline && isOffline()) {
+      ev.preventDefault();
+      const formData = new FormData(ev.currentTarget);
+      const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string");
+      addToQueue({
+        groupId: offline.groupId,
+        expenseId,
+        base: offline.base,
+        entries,
+        summary: {
+          description: String(formData.get("description") ?? "").trim(),
+          amount: splitType === "itemized" ? toDecimalString(amount, currency) : String(formData.get("amount") ?? ""),
+          currency: String(formData.get("currency") ?? currency),
+        },
+      });
+      // A full page load on purpose: with no connection the kept copy of the group page answers it (public/sw.js);
+      // an in-app move would wait for the site.
+      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+      window.location.assign(`/groups/${offline.groupId}`);
+    }
+  };
 
   const [amountText, setAmountText] = useState(defaults.amount);
   const [currency, setCurrency] = useState(defaults.currency);
@@ -140,7 +169,7 @@ export function ExpenseForm({
   const setItem = (i: number, patch: Partial<ItemRow>) => setItems(items.map((row, k) => (k === i ? { ...row, ...patch } : row)));
 
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <Card className="space-y-4">
         <div>
           <Label htmlFor="description">Description</Label>

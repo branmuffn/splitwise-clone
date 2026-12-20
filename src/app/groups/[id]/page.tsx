@@ -1,3 +1,4 @@
+import { PendingExpenses } from "@/components/pending-expenses";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
@@ -408,6 +409,7 @@ function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupDat
           )}
         </p>
       )}
+      <PendingExpenses groupId={group.id} />
       {rows.length === 0 ? (
         <Card className="text-center text-gray-500">
           {filtered ? "Nothing matches these filters." : solo ? "No expenses yet. Add the people you split with first." : (

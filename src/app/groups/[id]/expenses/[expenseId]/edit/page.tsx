@@ -60,6 +60,7 @@ async function EditExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/[ex
       <ExpenseForm
         action={saveExpense.bind(null, id, e.id)}
         expenseId={e.id}
+        offline={{ groupId: id, base: e.updated_at }}
         members={members}
         currentUserId={user.id}
         defaults={{

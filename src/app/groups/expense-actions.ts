@@ -24,6 +24,51 @@ export async function saveExpense(
   _prev: FormState,
   formData: FormData,
 ): Promise<FormState> {
+  const r = await saveCore(groupId, expenseId, formData);
+  if ("error" in r) return r;
+  const target = expenseId || r.receiptFailed ? `/groups/${groupId}/expenses/${r.savedId}` : `/groups/${groupId}`;
+  redirect(r.receiptFailed ? `${target}?receipt=failed` : target);
+}
+
+// Offline (Brian, 2026-12-20): an expense added or edited with no connection is kept on the phone and sent here once
+// it's back online. An edit carries the expense's updated_at from when it was opened: if someone else changed the
+// expense since, nothing is saved and both versions come back so the person picks one (never overwritten on its own).
+export type ExpenseVersion = { description: string; amount_cents: number; currency: string; split_type: string; updated_at: string; paid_by: string };
+export type ReplayResult =
+  | { ok: true; id: string }
+  | { error: string }
+  | { gone: true }
+  | { conflict: ExpenseVersion };
+
+export async function replayExpense(
+  groupId: string,
+  expenseId: string | null,
+  base: string | null,
+  entries: [string, string][],
+  force: boolean,
+): Promise<ReplayResult> {
+  const formData = new FormData();
+  for (const [k, v] of entries) if (k !== "receipt") formData.append(k, v);
+  if (expenseId) {
+    const supabase = await createClient();
+    const { data: now } = await supabase
+      .from("expenses")
+      .select("description, amount_cents, currency, split_type, updated_at, paid_by")
+      .eq("id", expenseId)
+      .eq("group_id", groupId)
+      .maybeSingle();
+    if (!now) return { gone: true };
+    if (!force && base && new Date(now.updated_at).getTime() !== new Date(base).getTime()) return { conflict: now as ExpenseVersion };
+  }
+  const r = await saveCore(groupId, expenseId, formData);
+  return "error" in r ? { error: r.error } : { ok: true, id: r.savedId };
+}
+
+async function saveCore(
+  groupId: string,
+  expenseId: string | null,
+  formData: FormData,
+): Promise<{ error: string } | { savedId: string; receiptFailed: boolean }> {
   const get = (k: string) => String(formData.get(k) ?? "").trim();
   const description = get("description");
   const currency = get("currency");
@@ -134,8 +179,7 @@ export async function saveExpense(
     }
   }
 
-  const target = expenseId || receiptFailed ? `/groups/${groupId}/expenses/${savedId}` : `/groups/${groupId}`;
-  redirect(receiptFailed ? `${target}?receipt=failed` : target);
+  return { savedId: String(savedId), receiptFailed };
 }
 
 export async function deleteExpense(groupId: string, expenseId: string): Promise<FormState> {

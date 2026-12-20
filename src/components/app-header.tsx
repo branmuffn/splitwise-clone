@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { signOut } from "@/app/auth/actions";
 import { isDemoEmail } from "@/lib/demo";
 import { getCurrentUser } from "@/lib/supabase/server";
+import { OfflineBar } from "./offline-bar";
 import { Button, Logo } from "./ui";
 
 export function AppHeader() {
@@ -19,6 +20,7 @@ export function AppHeader() {
       <Suspense fallback={null}>
         <DemoBanner />
       </Suspense>
+      <OfflineBar />
     </header>
   );
 }

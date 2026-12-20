@@ -52,6 +52,10 @@ Pushing to `main` on GitHub deploys to production automatically.
   or not joined yet), phones open the share sheet with the same message and computers copy it.
 - **Dark mode**: follows your phone or computer, or pick Light or Dark on your profile.
 - **Live updates**: group pages refresh automatically via Supabase Realtime.
+- **Works offline**: installable to the home screen. Pages opened before still show with no connection, under a small
+  "Offline" strip (tap to fold it). Expenses added or edited offline are kept on the phone and sent when it's back online.
+  If someone else changed the same expense meanwhile, both versions are shown and you pick one; nothing is overwritten
+  on its own.
 
 Not built: real payments, push notifications, and server-sent email (reminders use your own email app;
 sending from the server would need an email provider API key).
