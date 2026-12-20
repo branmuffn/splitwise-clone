@@ -1,6 +1,6 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useState } from "react";
+import { useActionState, useEffect, useMemo, useRef, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Announce } from "@/components/announce";
 import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
@@ -8,7 +8,7 @@ import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
 import { CURRENCIES, currencyLabel, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
-import { computeItemized, computeSplit, SPLIT_TYPES, type SplitType } from "@/lib/splits";
+import { computeItemized, computeSplit, fillRemainder, SPLIT_TYPES, type SplitType } from "@/lib/splits";
 
 type Member = { id: string; name: string };
 type ItemRow = { name: string; price: string; who: string[] };
@@ -130,6 +130,13 @@ export function ExpenseForm({
       setValues(Object.fromEntries(ids.map((id) => [id, "1"])));
     }
   };
+  // Brian 12-20: in "By %" and "Exact" the last person fills in by themselves (fillRemainder in lib/splits).
+  const editedAt = useRef<Record<string, number>>({});
+  const editTick = useRef(0);
+  const onValue = (id: string, text: string) => {
+    editedAt.current[id] = ++editTick.current;
+    setValues(fillRemainder(splitType, { ...values, [id]: text }, ids, id, editedAt.current, amount, currency));
+  };
   const setItem = (i: number, patch: Partial<ItemRow>) => setItems(items.map((row, k) => (k === i ? { ...row, ...patch } : row)));
 
   return (
@@ -200,7 +207,10 @@ export function ExpenseForm({
                 name="split_type"
                 value={t.value}
                 checked={splitType === t.value}
-                onChange={() => setSplitType(t.value)}
+                onChange={() => {
+                  editedAt.current = {};
+                  setSplitType(t.value);
+                }}
                 className="sr-only"
               />
               {t.label}
@@ -310,7 +320,7 @@ export function ExpenseForm({
                       inputMode="decimal"
                       placeholder="0"
                       value={values[m.id] ?? ""}
-                      onChange={(e) => setValues({ ...values, [m.id]: e.target.value })}
+                      onChange={(e) => onValue(m.id, e.target.value)}
                       className="py-1.5 text-right sm:w-24!"
                     />
                     <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500 max-sm:w-auto">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>

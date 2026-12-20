@@ -1,7 +1,7 @@
 // Turns a split choice (equal / exact / percent / shares) into exact per-person shares
 // in minor units that always add up to the expense amount. Used by both the form
 // preview (client) and the server action (authoritative).
-import { formatMoney, parseAmount } from "./money.ts";
+import { formatMoney, parseAmount, toDecimalString } from "./money.ts";
 
 export type SplitType = "equal" | "exact" | "percent" | "shares" | "itemized";
 // Second look (Brian, 2026-12-16): plain labels that match each other ("Exact" and "Shares" weren't obvious to a new user),
@@ -135,4 +135,44 @@ export function computeItemized(input: ItemizedInput, memberIds: string[]): Item
     .filter((s) => s.share_cents > 0);
   const total = shares.reduce((a, s) => a + s.share_cents, 0);
   return { ok: true, shares, total };
+}
+
+/**
+ * Brian (2026-12-20): in "By %" (and "Exact", the same kind of total), the last person fills in by themselves. After
+ * someone's value is typed, the row edited longest ago (never-typed rows first, the lowest one in the list among those)
+ * gets whatever is left, once every other row holds a valid number. In a group of two, typing one fills the other.
+ * Nothing changes when the rest would be below zero (the "add up to" message stays) or a value isn't a number yet.
+ * `editedAt` maps a member to when they were last typed in (higher = later); auto-filled rows are not "typed".
+ */
+export function fillRemainder(
+  type: SplitType,
+  values: Record<string, string>,
+  memberIds: string[],
+  editedId: string,
+  editedAt: Record<string, number>,
+  amount = 0,
+  currency = "USD",
+): Record<string, string> {
+  if (type !== "percent" && type !== "exact") return values;
+  if (memberIds.length < 2 || !memberIds.includes(editedId)) return values;
+  const others = memberIds.map((id, i) => ({ id, i })).filter((o) => o.id !== editedId);
+  others.sort((a, b) => (editedAt[a.id] ?? 0) - (editedAt[b.id] ?? 0) || b.i - a.i);
+  const target = others[0].id;
+  const parse = (raw: string) => (type === "percent" ? hundredths(raw) : parseAmount(raw, currency, true));
+  let sum = 0;
+  for (const id of memberIds) {
+    if (id === target) continue;
+    const raw = (values[id] ?? "").trim();
+    const v = raw === "" && id !== editedId ? 0 : parse(raw);
+    if (v === null) return values;
+    sum += v;
+  }
+  const total = type === "percent" ? 10000 : amount;
+  if (type === "exact" && !(total > 0)) return values;
+  const left = total - sum;
+  if (left < 0) return values;
+  const text = type === "percent"
+    ? `${Math.floor(left / 100)}${left % 100 ? "." + String(left % 100).padStart(2, "0").replace(/0$/, "") : ""}`
+    : toDecimalString(left, currency);
+  return { ...values, [target]: text };
 }

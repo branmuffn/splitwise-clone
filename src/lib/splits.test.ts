@@ -78,3 +78,27 @@ test("itemized validation", () => {
   assert.deepEqual(bad([{ name: "Wine", price_cents: 100, user_ids: [] }]), { ok: false, error: "Choose who had “Wine”." });
   assert.deepEqual(bad([{ name: "", price_cents: 0, user_ids: [] }]), { ok: false, error: "Add at least one item." }); // blank rows ignored
 });
+
+test("fillRemainder: the last person gets what's left (Brian 12-20)", async () => {
+  const { fillRemainder } = await import("./splits.ts");
+  // two people: typing one fills the other
+  assert.deepEqual(fillRemainder("percent", { a: "60" }, ["a", "b"], "a", { a: 1 }), { a: "60", b: "40" });
+  assert.deepEqual(fillRemainder("percent", { a: "60", b: "40" }, ["a", "b"], "b", { a: 1, b: 2 }), { a: "60", b: "40" });
+  assert.deepEqual(fillRemainder("percent", { a: "60", b: "25" }, ["a", "b"], "b", { a: 1, b: 2 }), { a: "75", b: "25" });
+  assert.deepEqual(fillRemainder("percent", { a: "33.3" }, ["a", "b"], "a", { a: 1 }), { a: "33.3", b: "66.7" });
+  assert.deepEqual(fillRemainder("percent", { a: "12.25" }, ["a", "b"], "a", { a: 1 }), { a: "12.25", b: "87.75" });
+  // three: the last untouched person in the list fills; then the one typed longest ago
+  assert.deepEqual(fillRemainder("percent", { a: "50" }, ids, "a", { a: 1 }), { a: "50", c: "50" });
+  assert.deepEqual(fillRemainder("percent", { a: "50", c: "50", b: "30" }, ids, "b", { a: 1, b: 2 }), { a: "50", b: "30", c: "20" });
+  assert.deepEqual(fillRemainder("percent", { a: "60", b: "30", c: "20" }, ids, "a", { a: 3, b: 2 }), { a: "60", b: "30", c: "10" });
+  assert.deepEqual(fillRemainder("percent", { a: "60", b: "30", c: "5" }, ids, "c", { a: 3, b: 2, c: 4 }), { a: "60", b: "35", c: "5" });
+  // nothing changes: over 100, a half-typed number, a cleared box, other split types
+  assert.deepEqual(fillRemainder("percent", { a: "120" }, ["a", "b"], "a", { a: 1 }), { a: "120" });
+  assert.deepEqual(fillRemainder("percent", { a: "x" }, ["a", "b"], "a", { a: 1 }), { a: "x" });
+  assert.deepEqual(fillRemainder("percent", { a: "", b: "40" }, ["a", "b"], "a", { a: 1 }), { a: "", b: "40" });
+  assert.deepEqual(fillRemainder("shares", { a: "2" }, ["a", "b"], "a", { a: 1 }), { a: "2" });
+  // exact amounts: the rest of the total
+  assert.deepEqual(fillRemainder("exact", { a: "12.50" }, ["a", "b"], "a", { a: 1 }, 3000, "USD"), { a: "12.50", b: "17.50" });
+  assert.deepEqual(fillRemainder("exact", { a: "1000" }, ["a", "b"], "a", { a: 1 }, 2500, "JPY"), { a: "1000", b: "1500" });
+  assert.deepEqual(fillRemainder("exact", { a: "12.50" }, ["a", "b"], "a", { a: 1 }, 0, "USD"), { a: "12.50" });
+});
