@@ -54,6 +54,8 @@ Pushing to `main` on GitHub deploys to production automatically.
 - **Live updates**: group pages refresh automatically via Supabase Realtime.
 - **Works offline**: installable to the home screen. Pages opened before still show with no connection, under a small
   "Offline" strip (tap to fold it). Expenses added or edited offline are kept on the phone and sent when it's back online.
+  If someone changed the same expense meanwhile, both versions are shown and you pick one. Step-by-step setup is in
+  the app under Profile › Use it offline.
   If someone else changed the same expense meanwhile, both versions are shown and you pick one; nothing is overwritten
   on its own.
 
