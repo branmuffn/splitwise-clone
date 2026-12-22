@@ -1,36 +1,26 @@
 "use client";
 
-import { useActionState, useEffect, useMemo, useRef, useState } from "react";
-import type { FormState } from "@/app/auth/actions";
+import { useRouter } from "next/navigation";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Announce } from "@/components/announce";
+import { TwoVersions } from "@/components/two-versions";
 import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
-import { CURRENCIES, currencyLabel, formatMoney, parseAmount, toDecimalString } from "@/lib/money";
+import {
+  cantRepeatMessage, moneyLockedMessage, payerLeftMessage, readDetails, readExpense, sameMoney, type ExpenseDefaults, type ItemRow,
+} from "@/lib/expense-input";
+import { CURRENCIES, currencyLabel, formatMoney, parseAmount, shownCode, toDecimalString } from "@/lib/money";
 import { addToQueue, isOffline } from "@/lib/offline-queue";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
+import type { ExpenseVersion } from "@/lib/save-expense";
 import { computeItemized, computeSplit, fillRemainder, SPLIT_TYPES, type SplitType } from "@/lib/splits";
+import type { ExpenseFormState } from "./expense-actions";
 
 type Member = { id: string; name: string };
-type ItemRow = { name: string; price: string; who: string[] };
-
-export type ExpenseDefaults = {
-  description: string;
-  amount: string;
-  currency: string;
-  paidBy: string;
-  category: string;
-  notes: string;
-  date: string;
-  splitType: SplitType;
-  included: string[];
-  values: Record<string, string>;
-  items: ItemRow[];
-  tax: string;
-  tip: string;
-  repeat: string;
-  hasReceipt: boolean;
-};
+// Someone in this expense left the group (H2, 2026-12-22): their stored payer and shares stay as they are.
+export type LeftInExpense = { payer: string | null; who?: string; shares: Record<string, number> };
 
 const valueSuffix: Record<SplitType, string> = { equal: "", exact: "", percent: "%", shares: "share(s)", itemized: "" };
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
@@ -60,46 +50,120 @@ export function ExpenseForm({
   currentUserId,
   defaults,
   offline,
+  left,
 }: {
   // saveExpense bound to (groupId, expenseId) in the Server Component. Binding a server action
   // inside a client component made no-JS error responses hang, so it's bound on the server.
-  action: (prev: FormState, formData: FormData) => Promise<FormState>;
+  action: (prev: ExpenseFormState, formData: FormData) => Promise<ExpenseFormState>;
   expenseId: string | null;
   members: Member[];
   currentUserId: string;
   defaults: ExpenseDefaults;
   // Offline saving (Brian, 2026-12-20): which group, and the expense's updated_at when this edit form was opened
-  offline?: { groupId: string; base: string | null };
+  offline: { groupId: string; base: string | null };
+  left?: LeftInExpense;
 }) {
-  const [state, action, pending] = useActionState(saveAction, undefined);
-  // With no connection the expense is kept on this phone and sent later (src/components/offline-bar.tsx); the group
-  // page shows it as "⏳ will send". A receipt photo needs a connection, so it's left off (said on the page).
+  const router = useRouter();
+  const ids = useMemo(() => members.map((m) => m.id), [members]);
+  // The version this form was opened with. Kept from the first render: a refresh of the page behind it must not make an
+  // older form look up to date (H9, 2026-12-22).
+  const [base, setBase] = useState(offline.base);
+  // A new expense's own id, so the same one sent twice (a lost answer, a second tap) is stored once (H5).
+  const newId = useRef("");
+  const [lastSent, setLastSent] = useState<{ formData: FormData; at: number } | null>(null); // for the two-version sheet
+  const [kept, setKept] = useState(false);
+  const [putOff, setPutOff] = useState<ExpenseVersion | null>(null);
+
+  // With no connection the expense is kept on this phone and sent later (src/components/offline-bar.tsx); the group page
+  // shows it as "⏳ will send". Checked first, exactly as the server will (M8): what can't be sent isn't kept.
+  // Returns what's wrong, or nothing when it's kept.
+  const keepHere = (formData: FormData): string | null => {
+    const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "client_id" && !e[0].startsWith("$ACTION"));
+    const fields = new Map(entries);
+    const get = (k: string) => fields.get(k) ?? "";
+    let amount = get("amount");
+    if (left) {
+      if (left.payer) return payerLeftMessage(left.who);
+      if (!sameMoney(get, defaults, ids)) return moneyLockedMessage(left.who);
+      const r = readDetails(get);
+      if (!r.ok) return r.error;
+      if (r.details.repeat !== "none" && r.details.repeat !== defaults.repeat) return cantRepeatMessage(left.who);
+    } else {
+      const r = readExpense(get, fields.keys(), ids);
+      if (!r.ok) return r.error;
+      amount = toDecimalString(r.expense.amount, r.expense.currency);
+    }
+    const receipt = formData.get("receipt");
+    const ok = addToQueue({
+      id: expenseId ? crypto.randomUUID() : newId.current,
+      userId: currentUserId,
+      groupId: offline.groupId,
+      expenseId,
+      base: get("base") || null,
+      entries,
+      summary: { description: get("description").trim(), amount, currency: get("currency") },
+      photo: receipt instanceof File && receipt.size > 0,
+    });
+    if (!ok) return "This phone's storage is full or blocked, so this can't be kept. Leave this page open and try again with a connection.";
+    setKept(true); // the button stays grey while the kept group page loads (up to a few seconds on a weak signal)
+    // A full page load on purpose: with no connection the kept copy of the group page answers it (public/sw.js);
+    // an in-app move would wait for the site.
+    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+    window.location.assign(`/groups/${offline.groupId}`);
+    return null;
+  };
+
+  const { state, formAction: action, pending, run, setAnswer } = useSafeAction(saveAction, {
+    // The connection dropped at the moment of saving (H8): the same as offline. It may have reached the site after all, so
+    // a new expense goes with the same id, and an edit is compared with what is stored.
+    onLost: (formData) => {
+      const error = keepHere(formData);
+      if (error) setAnswer({ state: { error } });
+      return true;
+    },
+  });
+  const save = (formData: FormData) => {
+    setLastSent({ formData, at: Date.now() });
+    run(formData);
+  };
   // Kept as onSubmit (the form's action stays the server action, so saving still works with no JavaScript).
   const submit = (ev: React.FormEvent<HTMLFormElement>) => {
-    if (offline && isOffline()) {
-      ev.preventDefault();
-      const formData = new FormData(ev.currentTarget);
-      const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string");
-      addToQueue({
-        groupId: offline.groupId,
-        expenseId,
-        base: offline.base,
-        entries,
-        summary: {
-          description: String(formData.get("description") ?? "").trim(),
-          amount: splitType === "itemized" ? toDecimalString(amount, currency) : String(formData.get("amount") ?? ""),
-          currency: String(formData.get("currency") ?? currency),
-        },
-      });
-      // A full page load on purpose: with no connection the kept copy of the group page answers it (public/sw.js);
-      // an in-app move would wait for the site.
-      // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-      window.location.assign(`/groups/${offline.groupId}`);
+    ev.preventDefault();
+    if (kept) return;
+    const formData = new FormData(ev.currentTarget);
+    if (!expenseId) {
+      newId.current ||= crypto.randomUUID();
+      formData.set("client_id", newId.current);
     }
+    if (!isOffline()) return save(formData);
+    const error = keepHere(formData);
+    if (error) setAnswer({ state: { error } });
+  };
+  // Back to this page with the browser's Back button after it was kept: a new expense, so a new id.
+  useEffect(() => {
+    const shown = (e: PageTransitionEvent) => {
+      if (!e.persisted) return;
+      newId.current = "";
+      setKept(false);
+    };
+    window.addEventListener("pageshow", shown);
+    return () => window.removeEventListener("pageshow", shown);
+  }, []);
+
+  const clash = state?.conflict && state.conflict !== putOff ? state.conflict : null;
+  const pick = (mine: boolean) => {
+    if (!clash || !lastSent) return;
+    setPutOff(clash);
+    if (!mine) return router.push(`/groups/${offline.groupId}/expenses/${expenseId}`);
+    const { formData } = lastSent;
+    formData.set("base", clash.updated_at); // on top of the version that was shown; a third change is asked about again
+    setBase(clash.updated_at);
+    save(formData);
   };
 
   const [amountText, setAmountText] = useState(defaults.amount);
   const [currency, setCurrency] = useState(defaults.currency);
+  const [paidBy, setPaidBy] = useState(defaults.paidBy);
   const [splitType, setSplitType] = useState<SplitType>(defaults.splitType);
   const [included, setIncluded] = useState(() => new Set(defaults.included));
   const [values, setValues] = useState<Record<string, string>>(defaults.values);
@@ -115,7 +179,7 @@ export function ExpenseForm({
   const [today, setToday] = useState(expenseId ? "" : defaults.date);
   // Second look point 2 (Brian, 2026-12-16): the optional fields are folded under "More details". It opens by itself when
   // editing an expense that uses them, and when the error after saving is about one of them.
-  const foldedError = /date|categor|notes|repeat|receipt/i.test(state?.error ?? "");
+  const foldedError = /\bdate|categor|notes|repeat|receipt/i.test(state?.error ?? "");
   const [moreOpen, setMoreOpen] = useState(
     () =>
       foldedError ||
@@ -135,7 +199,6 @@ export function ExpenseForm({
     if (!expenseId) setDate(local);
   }, [expenseId]);
 
-  const ids = useMemo(() => members.map((m) => m.id), [members]);
   const itemized = splitType === "itemized";
   const itemizedResult = itemized
     ? computeItemized(
@@ -149,7 +212,19 @@ export function ExpenseForm({
     : null;
   const amount = itemized ? (itemizedResult?.ok ? itemizedResult.total : 0) : (parseAmount(amountText, currency) ?? 0);
   const preview = itemized ? itemizedResult! : computeSplit(splitType, amount, currency, ids, included, values);
-  const shareOf = (id: string) => (preview.ok ? (preview.shares.find((s) => s.user_id === id)?.share_cents ?? 0) : null);
+  // Someone who left has a share: as long as the money isn't touched, the stored shares stay, so show those.
+  const now = (k: string): string => {
+    const [, i, who] = /^item_(\d+)_who_(.+)$/.exec(k) ?? [];
+    if (who) return items[Number(i)]?.who.includes(who) ? "on" : "";
+    const [, n, part] = /^item_(\d+)_(name|price)$/.exec(k) ?? [];
+    if (part) return items[Number(n)]?.[part as "name" | "price"] ?? "";
+    if (k.startsWith("include_")) return included.has(k.slice(8)) ? "on" : "";
+    if (k.startsWith("value_")) return values[k.slice(6)] ?? "";
+    return { currency, paid_by: paidBy, split_type: splitType, amount: amountText, tax, tip, item_count: String(items.length) }[k] ?? "";
+  };
+  const stored = left && sameMoney(now, defaults, ids) ? left.shares : null;
+  const shareOf = (id: string) => (stored ? (stored[id] ?? 0) : preview.ok ? (preview.shares.find((s) => s.user_id === id)?.share_cents ?? 0) : null);
+  const splitError = !stored && (amount > 0 || itemized) && !preview.ok ? preview.error : "";
 
   const fillEvenly = () => {
     if (splitType === "percent") {
@@ -170,6 +245,7 @@ export function ExpenseForm({
 
   return (
     <form action={action} onSubmit={submit} className="space-y-4">
+      {base && <input type="hidden" name="base" value={base} />}
       <Card className="space-y-4">
         <div>
           <Label htmlFor="description">Description</Label>
@@ -206,7 +282,8 @@ export function ExpenseForm({
         </div>
         <div>
           <Label htmlFor="paid_by">Paid by</Label>
-          <Select id="paid_by" name="paid_by" defaultValue={defaults.paidBy}>
+          <Select id="paid_by" name="paid_by" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
+            {left?.payer && <option value={left.payer}>{left.who ?? "Former member"}</option>}
             {members.map((m) => (
               <option key={m.id} value={m.id}>{m.id === currentUserId ? `${m.name} (you)` : m.name}</option>
             ))}
@@ -310,7 +387,7 @@ export function ExpenseForm({
 
         {/* ST-09: reads the split error below the list (e.g. "Percentages add up to 90%, not 100%.") once typing pauses.
             It sits before the list, not after it: the Card is space-y, and a new last child would add a gap under the list. */}
-        <Announce text={(amount > 0 || itemized) && !preview.ok ? preview.error : ""} delay={1000} />
+        <Announce text={splitError} delay={1000} />
         <ul className="divide-y divide-gray-100">
           {members.map((m) => {
             const share = shareOf(m.id);
@@ -352,7 +429,7 @@ export function ExpenseForm({
                       onChange={(e) => onValue(m.id, e.target.value)}
                       className="py-1.5 text-right sm:w-24!"
                     />
-                    <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500 max-sm:w-auto">{splitType === "exact" ? currency : valueSuffix[splitType]}</span>
+                    <span id={`unit_${m.id}`} className="w-14 text-xs text-gray-500 max-sm:w-auto">{splitType === "exact" ? shownCode(currency) : valueSuffix[splitType]}</span>
                   </span>
                 )}
                 <span className={`w-20 shrink-0 text-right text-sm tabular-nums ${share ? "text-gray-800" : "text-gray-400"}`}>
@@ -362,7 +439,7 @@ export function ExpenseForm({
             );
           })}
         </ul>
-        {(amount > 0 || itemized) && !preview.ok && <p className="text-sm text-owe">{preview.error}</p>}
+        {splitError && <p className="text-sm text-owe">{splitError}</p>}
       </Card>
 
       {/* Second look point 2: Category, Date, Repeat, Notes and Receipt fold into one section, so the usual expense is
@@ -447,8 +524,22 @@ export function ExpenseForm({
       </details>
 
       <FormMessage state={state} />
-      <Button type="submit" disabled={pending} className="w-full py-3 text-base">
-        {pending ? "Saving…" : expenseId ? "Save changes" : "Add expense"}
+      {clash && lastSent && (
+        <TwoVersions
+          offline={false}
+          mine={{
+            description: String(lastSent.formData.get("description") ?? "").trim(),
+            amount: String(lastSent.formData.get("amount") ?? ""),
+            currency: String(lastSent.formData.get("currency") ?? currency),
+            at: lastSent.at,
+          }}
+          theirs={clash}
+          onPick={pick}
+          onLater={() => setPutOff(clash)}
+        />
+      )}
+      <Button type="submit" disabled={pending || kept} className="w-full py-3 text-base">
+        {pending || kept ? "Saving…" : expenseId ? "Save changes" : "Add expense"}
       </Button>
     </form>
   );

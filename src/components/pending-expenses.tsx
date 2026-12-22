@@ -2,10 +2,10 @@
 
 import { useSyncExternalStore } from "react";
 import { formatMoney, parseAmount } from "@/lib/money";
-import { QUEUE_EVENT, readQueue, removeFromQueue, type QueuedExpense } from "@/lib/offline-queue";
+import { isMine, QUEUE_EVENT, readQueue, removeFromQueue, type QueuedExpense } from "@/lib/offline-queue";
 
 // Expenses added or edited offline (Brian, 2026-12-20), shown on the group page until they're sent: "⏳ will send".
-// One the server refused shows why, with Discard.
+// One the server refused shows why, with Discard. Only the signed-in person's own (H6, 2026-12-22).
 const subscribe = (fn: () => void) => {
   window.addEventListener(QUEUE_EVENT, fn);
   window.addEventListener("storage", fn);
@@ -19,9 +19,9 @@ const snapshot = () => {
 };
 const empty: QueuedExpense[] = [];
 
-export function PendingExpenses({ groupId }: { groupId: string }) {
+export function PendingExpenses({ groupId, userId }: { groupId: string; userId: string }) {
   const all = useSyncExternalStore(subscribe, snapshot, () => empty);
-  const mine = all.filter((x) => x.groupId === groupId);
+  const mine = all.filter((x) => x.groupId === groupId && isMine(x, userId));
   if (!mine.length) return null;
   return (
     <div data-pending-expenses>
@@ -40,6 +40,7 @@ export function PendingExpenses({ groupId }: { groupId: string }) {
                 <p className={x.error ? "text-red-700" : "text-amber-800"}>
                   {x.error ? `Not sent: ${x.error}` : "Will send when you're back online"}
                 </p>
+                {x.photo && <p className="text-amber-800">The photo wasn&apos;t kept. Add it once you&apos;re online.</p>}
               </div>
               {x.error && (
                 <button type="button" className="rounded-lg px-2 py-1 font-semibold text-red-700 underline" onClick={() => removeFromQueue(x.id)}>

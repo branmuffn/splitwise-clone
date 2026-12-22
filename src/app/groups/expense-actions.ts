@@ -2,13 +2,10 @@
 
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
-import { CATEGORIES } from "@/lib/categories";
-import type { Json } from "@/lib/database.types";
-import { decimalsHint, isCurrency, parseAmount } from "@/lib/money";
-import { computeItemized, computeSplit, SPLIT_TYPES, type SplitType } from "@/lib/splits";
+import { formatMoney } from "@/lib/money";
+import { saveExpenseCore, type ExpenseVersion, type SaveResult } from "@/lib/save-expense";
 import type { FormState } from "@/app/auth/actions";
 
-const REPEATS = ["none", "weekly", "biweekly", "monthly", "yearly"] as const;
 const RECEIPT_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
   "image/png": "png",
@@ -18,14 +15,24 @@ const RECEIPT_TYPES: Record<string, string> = {
 };
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
 
+// The answer to a save that clashed carries the other version, for the two-version sheet (src/components/two-versions.tsx).
+export type ExpenseFormState = (NonNullable<FormState> & { conflict?: ExpenseVersion }) | undefined;
+
 export async function saveExpense(
   groupId: string,
   expenseId: string | null,
-  _prev: FormState,
+  _prev: ExpenseFormState,
   formData: FormData,
-): Promise<FormState> {
-  const r = await saveCore(groupId, expenseId, formData);
-  if ("error" in r) return r;
+): Promise<ExpenseFormState> {
+  const field = (k: string) => String(formData.get(k) ?? "").trim();
+  const r = await saveCore(groupId, expenseId, formData, { base: field("base") || null, clientId: field("client_id") || null });
+  if ("error" in r) return { error: r.error };
+  if ("later" in r) return { error: "Couldn't reach the database just now, so this may not be saved. Try again in a moment." };
+  if ("gone" in r) return { error: "Someone deleted this expense, so there is nothing to change anymore." };
+  if ("conflict" in r) {
+    const c = r.conflict;
+    return { error: `Not saved: it was changed since you opened it. It is now “${c.description}”, ${formatMoney(c.amount_cents, c.currency)}. Reload the page to start from that one.`, conflict: c };
+  }
   const target = expenseId || r.receiptFailed ? `/groups/${groupId}/expenses/${r.savedId}` : `/groups/${groupId}`;
   redirect(r.receiptFailed ? `${target}?receipt=failed` : target);
 }
@@ -33,132 +40,39 @@ export async function saveExpense(
 // Offline (Brian, 2026-12-20): an expense added or edited with no connection is kept on the phone and sent here once
 // it's back online. An edit carries the expense's updated_at from when it was opened: if someone else changed the
 // expense since, nothing is saved and both versions come back so the person picks one (never overwritten on its own).
-export type ExpenseVersion = { description: string; amount_cents: number; currency: string; split_type: string; updated_at: string; paid_by: string };
-export type ReplayResult =
-  | { ok: true; id: string }
-  | { error: string }
-  | { gone: true }
-  | { conflict: ExpenseVersion };
+// "Keep mine" sends it again with the updated_at of the version that was shown, so a third change is never missed.
+export type ReplayResult = { ok: true; id: string } | Exclude<SaveResult, { savedId: string }>;
 
 export async function replayExpense(
   groupId: string,
   expenseId: string | null,
   base: string | null,
   entries: [string, string][],
-  force: boolean,
+  who: { clientId?: string; userId?: string } | boolean,
 ): Promise<ReplayResult> {
   const formData = new FormData();
   for (const [k, v] of entries) if (k !== "receipt") formData.append(k, v);
-  if (expenseId) {
-    const supabase = await createClient();
-    const { data: now } = await supabase
-      .from("expenses")
-      .select("description, amount_cents, currency, split_type, updated_at, paid_by")
-      .eq("id", expenseId)
-      .eq("group_id", groupId)
-      .maybeSingle();
-    if (!now) return { gone: true };
-    if (!force && base && new Date(now.updated_at).getTime() !== new Date(base).getTime()) return { conflict: now as ExpenseVersion };
-  }
-  const r = await saveCore(groupId, expenseId, formData);
-  return "error" in r ? { error: r.error } : { ok: true, id: r.savedId };
+  const { clientId = null, userId } = typeof who === "object" && who ? who : {}; // a page from before 2026-12-22 sent true/false
+  const r = await saveCore(groupId, expenseId, formData, { base, clientId, userId });
+  return "savedId" in r ? { ok: true, id: r.savedId } : r;
 }
 
 async function saveCore(
   groupId: string,
   expenseId: string | null,
   formData: FormData,
-): Promise<{ error: string } | { savedId: string; receiptFailed: boolean }> {
-  const get = (k: string) => String(formData.get(k) ?? "").trim();
-  const description = get("description");
-  const currency = get("currency");
-  const paidBy = get("paid_by");
-  const category = get("category") || "general";
-  const notes = get("notes");
-  const date = get("expense_date");
-  const splitType = get("split_type") as SplitType;
-  const repeat = (get("repeat_interval") || "none") as (typeof REPEATS)[number];
+  opts: { base: string | null; clientId: string | null; userId?: string },
+): Promise<Exclude<SaveResult, { savedId: string }> | { savedId: string; receiptFailed: boolean }> {
   const receipt = formData.get("receipt");
   const file = receipt instanceof File && receipt.size > 0 ? receipt : null;
-
-  if (!description) return { error: "What was this expense for?" };
-  if (description.length > 120) return { error: "Description is too long." };
-  if (!isCurrency(currency)) return { error: "Choose a currency." };
-  if (!paidBy) return { error: "Choose who paid." };
-  if (!CATEGORIES.some((c) => c.value === category)) return { error: "Choose a category." };
-  if (notes.length > 1000) return { error: "Notes are too long." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date." };
-  if (!SPLIT_TYPES.some((t) => t.value === splitType)) return { error: "Choose how to split." };
-  if (!REPEATS.includes(repeat)) return { error: "Choose how often it repeats." };
   if (file && !RECEIPT_TYPES[file.type]) return { error: "Receipts must be a JPG, PNG, WebP, GIF, or PDF." };
   if (file && file.size > MAX_RECEIPT_BYTES) return { error: "Receipt is too large (4 MB max)." };
 
   const supabase = await createClient();
-  const { data: members } = await supabase
-    .from("group_members")
-    .select("user_id")
-    .eq("group_id", groupId)
-    .order("joined_at")
-    .order("user_id");
-  const memberIds = (members ?? []).map((m) => m.user_id);
-  if (memberIds.length === 0) return { error: "You're not a member of this group." };
-  if (!memberIds.includes(paidBy)) return { error: "The payer must be a group member." };
-
-  let amount: number;
-  let shares: { user_id: string; share_cents: number }[];
-  let details: Json | null = null;
-
-  if (splitType === "itemized") {
-    const count = Math.min(50, Number(get("item_count")) || 0);
-    const items = [];
-    for (let i = 0; i < count; i++) {
-      const name = get(`item_${i}_name`).slice(0, 80);
-      const priceText = get(`item_${i}_price`);
-      if (!name && !priceText) continue;
-      const price = parseAmount(priceText, currency);
-      if (price === null) return { error: `Enter a valid price for “${name || `item ${i + 1}`}”.` };
-      items.push({ name, price_cents: price, user_ids: memberIds.filter((id) => formData.get(`item_${i}_who_${id}`) === "on") });
-    }
-    const tax = parseAmount(get("tax") || "0", currency, true);
-    const tip = parseAmount(get("tip") || "0", currency, true);
-    if (tax === null || tip === null) return { error: "Enter valid tax and tip amounts." };
-    const result = computeItemized({ items, tax_cents: tax, tip_cents: tip }, memberIds);
-    if (!result.ok) return { error: result.error };
-    amount = result.total;
-    shares = result.shares;
-    details = { items, tax_cents: tax, tip_cents: tip };
-  } else {
-    const parsed = parseAmount(get("amount"), currency);
-    if (parsed === null) return { error: `Enter a valid amount${decimalsHint(currency)}.` };
-    amount = parsed;
-    const included = new Set(memberIds.filter((id) => formData.get(`include_${id}`) === "on"));
-    const values = Object.fromEntries(memberIds.map((id) => [id, get(`value_${id}`)]));
-    const split = computeSplit(splitType, amount, currency, memberIds, included, values);
-    if (!split.ok) return { error: split.error };
-    shares = split.shares;
-    if (splitType === "percent" || splitType === "shares") {
-      details = { values: Object.fromEntries(Object.entries(values).filter(([, v]) => v)) };
-    }
-  }
-
-  const { data: savedId, error } = await supabase.rpc("save_expense", {
-    p_expense_id: expenseId,
-    p_group_id: groupId,
-    p_description: description,
-    p_amount_cents: amount,
-    p_currency: currency,
-    p_paid_by: paidBy,
-    p_category: category,
-    p_notes: notes || null,
-    p_expense_date: date,
-    p_split_type: splitType,
-    p_splits: shares,
-    p_split_details: details,
-    p_repeat_interval: repeat,
-  });
-  if (error) {
-    return { error: error.code === "42501" ? "Everyone in the split must be a group member." : error.message };
-  }
+  const fields = new Map([...formData].filter((e): e is [string, string] => typeof e[1] === "string"));
+  const saved = await saveExpenseCore(supabase, { groupId, expenseId, ...opts }, fields);
+  if (!("savedId" in saved)) return saved;
+  const { savedId } = saved;
 
   // Receipt changes happen after the expense is saved, so a storage hiccup never loses the expense.
   let receiptFailed = false;
@@ -179,7 +93,7 @@ async function saveCore(
     }
   }
 
-  return { savedId: String(savedId), receiptFailed };
+  return { savedId, receiptFailed };
 }
 
 export async function deleteExpense(groupId: string, expenseId: string): Promise<FormState> {
@@ -194,14 +108,23 @@ export async function deleteExpense(groupId: string, expenseId: string): Promise
 
 export async function stopRepeating(groupId: string, expenseId: string): Promise<FormState> {
   const supabase = await createClient();
-  const { data, error } = await supabase
-    .from("expenses")
-    .update({ repeat_interval: "none", repeat_anchor: null })
-    .eq("id", expenseId)
-    .eq("group_id", groupId)
-    .select("id");
-  if (error) return { error: error.message };
-  if (!data?.length) return { error: "Expense not found." };
+  // stop_repeating (migration 20261222100000) also works when the payer already left the group; without it, the direct way.
+  const rpc = await supabase.rpc("stop_repeating", { eid: expenseId });
+  if (rpc.error?.code === "PGRST202") {
+    const { data, error } = await supabase
+      .from("expenses")
+      .update({ repeat_interval: "none", repeat_anchor: null, updated_at: new Date().toISOString() })
+      .eq("id", expenseId)
+      .eq("group_id", groupId)
+      .select("id");
+    if (error?.code === "42501") return { error: "The person who paid for this left the group, so it can't be stopped here. Delete it to stop the copies." };
+    if (error) return { error: error.message };
+    if (!data?.length) return { error: "Expense not found." };
+  } else if (rpc.error) {
+    return { error: rpc.error.message };
+  } else if (!rpc.data) {
+    return { error: "Expense not found." };
+  }
   redirect(`/groups/${groupId}/expenses/${expenseId}?stopped=1`);
 }
 

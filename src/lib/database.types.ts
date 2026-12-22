@@ -59,12 +59,17 @@ export type Database = {
           repeat_anchor: string | null;
           repeat_count: number;
           recurring_source_id: string | null;
+          client_id?: string | null; // from migration 20261222100000
           created_by: string;
           created_at: string;
           updated_at: string;
         };
         Insert: never; // use the save_expense RPC
-        Update: { receipt_path?: string | null; repeat_interval?: RepeatInterval; repeat_anchor?: string | null };
+        // Only what the app updates directly (the rest goes through save_expense). Matches the column grants.
+        Update: {
+          receipt_path?: string | null; repeat_interval?: RepeatInterval; repeat_anchor?: string | null; updated_at?: string;
+          description?: string; category?: string; notes?: string | null; expense_date?: string;
+        };
         Relationships: [
           Rel<"expenses_group_id_fkey", "group_id", "groups">,
           Rel<"expenses_paid_by_fkey", "paid_by", "profiles">,
@@ -166,9 +171,13 @@ export type Database = {
           p_splits: { user_id: string; share_cents: number }[];
           p_split_details?: Json | null;
           p_repeat_interval?: RepeatInterval;
+          p_client_id?: string | null; // these two: migration 20261222100000
+          p_base?: string | null;
         };
         Returns: string;
       };
+      stop_repeating: { Args: { eid: string }; Returns: boolean }; // these two: migration 20261222100000
+      former_members: { Args: { gid: string }; Returns: { id: string; name: string }[] };
       materialize_recurring: { Args: { gid: string }; Returns: number };
       is_group_member: { Args: { gid: string }; Returns: boolean };
     };

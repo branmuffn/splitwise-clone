@@ -1,36 +1,31 @@
 "use client";
 
-import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
-import { createPortal } from "react-dom";
-import { replayExpense, type ExpenseVersion } from "@/app/groups/expense-actions";
-import { formatMoney, parseAmount } from "@/lib/money";
-import { OFFLINE_EVENT, QUEUE_EVENT, readQueue, removeFromQueue, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
+import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState, useTransition } from "react";
+import { replayExpense } from "@/app/groups/expense-actions";
+import { hasKeptCopy, keepPage, keptSince, nowFresh } from "@/lib/kept-pages";
+import { isNetworkError } from "@/lib/net-errors";
+import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
+import type { ExpenseVersion } from "@/lib/save-expense";
+import { TwoVersions, when } from "./two-versions";
 
 // The offline strip (Brian, 2026-12-20): the bottom of the sticky green header, so it never covers anything. Open, it
 // says what's going on; a tap folds it to a thin "📴 Offline" band (remembered) that's still easy to see at a glance.
 // Back online it turns green for 3 s and sends what was saved on this phone. When an edit clashes with someone else's
 // change, both versions are shown and the person picks one (never overwritten on its own).
+// 2026-12-22: a page the service worker answered with its kept copy (no connection, or the site took over 4 s) shows this
+// strip with the time of that copy until fresh data has replaced it, so an old balance never looks current.
 const FOLD = "st-off-fold";
-const SAVED = "st-off-saved"; // path -> when this phone last saved that page
-
-function savedTimes(): Record<string, number> {
-  try {
-    return JSON.parse(localStorage.getItem(SAVED) || "{}");
-  } catch {
-    return {};
-  }
-}
-function when(ms: number) {
-  const d = new Date(ms), t = new Date();
-  const time = d.toLocaleTimeString([], { hour: "numeric", minute: "2-digit" });
-  return d.toDateString() === t.toDateString() ? time : `${d.toLocaleDateString([], { month: "short", day: "numeric" })}, ${time}`;
-}
-function money(amount: string, currency: string) {
-  const c = parseAmount(amount, currency);
-  return c === null ? `${amount} ${currency}` : formatMoney(c, currency);
-}
+const RELOADED = "st-reloaded"; // when this window last reloaded itself for an app update
 const local = () => /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+let moved = false; // false until the first page of this window was handled: that one is a real page load
+
+// One window at a time sends (the installed app and a browser tab share the waiting list).
+async function onlyHere(wait: boolean, fn: () => Promise<void>) {
+  if (!navigator.locks) return fn();
+  await navigator.locks.request("st-queue", { ifAvailable: !wait }, async (lock) => { if (lock) await fn(); });
+}
+const send = (x: QueuedExpense, base = x.base) => replayExpense(x.groupId, x.expenseId, base, x.entries, { clientId: x.expenseId ? undefined : x.id, userId: x.userId });
 
 export function OfflineBar() {
   const router = useRouter();
@@ -42,107 +37,150 @@ export function OfflineBar() {
   const [clash, setClash] = useState<{ item: QueuedExpense; theirs: ExpenseVersion } | null>(null);
   const [note, setNote] = useState("");
   const [savedAt, setSavedAt] = useState(0);
+  const [refreshing, startRefresh] = useTransition();
   const downRef = useRef(false), flushing = useRef(false), backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const asked = useRef(false), typed = useRef(false);
   const later = useRef(new Map<string, number>()); // clashes put off with a tap outside: asked again after 10 min
-
-  const flush = useCallback(async () => {
-    if (flushing.current || downRef.current) return;
-    flushing.current = true;
-    let n = 0;
-    try {
-      for (const item of readQueue()) {
-        if (item.error || (later.current.get(item.id) ?? 0) > Date.now()) continue;
-        let r;
-        try {
-          r = await replayExpense(item.groupId, item.expenseId, item.base, item.entries, false);
-        } catch {
-          setDown(true); // still can't reach the site: keep the rest for later
-          break;
-        }
-        if ("ok" in r) { removeFromQueue(item.id); n++; }
-        else if ("conflict" in r) { setClash({ item, theirs: r.conflict }); break; }
-        else if ("gone" in r) { removeFromQueue(item.id); setNote(`“${item.summary.description}” was deleted by someone else, so your change wasn't saved.`); }
-        else updateQueued(item.id, { error: r.error });
-      }
-    } finally {
-      flushing.current = false;
-    }
-    if (n) { setSent(n); router.refresh(); }
-  }, [router]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const setDown = useCallback((v: boolean) => {
     (window as unknown as { __stOffline?: boolean }).__stOffline = v;
     window.dispatchEvent(new Event(OFFLINE_EVENT));
-    if (v === downRef.current) return;
     downRef.current = v;
     setDownState(v);
-    if (!v) {
-      setBack(true);
-      if (backTimer.current) clearTimeout(backTimer.current);
-      backTimer.current = setTimeout(() => { setBack(false); setSent(0); }, 3000);
-      flush();
+  }, []);
+  const showBack = useCallback(() => {
+    setBack(true);
+    if (backTimer.current) clearTimeout(backTimer.current);
+    backTimer.current = setTimeout(() => { setBack(false); setSent(0); }, 3000);
+  }, []);
+
+  // The answer for one item. true: this item is done with.
+  const settle = useCallback((item: QueuedExpense, r: Awaited<ReturnType<typeof replayExpense>>): boolean => {
+    const what = `“${item.summary.description}”`;
+    if ("ok" in r) { removeFromQueue(item.id); return true; }
+    if ("conflict" in r) setClash({ item, theirs: r.conflict });
+    else if ("gone" in r) { removeFromQueue(item.id); setNote(`${what} was deleted by someone else, so your change wasn't saved.`); }
+    else if ("error" in r) { updateQueued(item.id, { error: r.error }); setNote(`${what} wasn't sent: ${r.error}`); }
+    // "later": the site couldn't check or save just now, so it stays as it is and is tried again
+    return false;
+  }, []);
+
+  const lost = useCallback((e: unknown) => {
+    if (isNetworkError(e)) return setDown(true); // still can't reach the site: keep the rest for later
+    // This page is from before an update, so the site doesn't know its save anymore. Load the new version, once, and not
+    // while someone is typing here (moving to another page also brings the new version).
+    if (unstable_isUnrecognizedActionError(e) && !typed.current) {
+      try {
+        if (Date.now() - Number(sessionStorage.getItem(RELOADED) || 0) < 600000) return;
+        sessionStorage.setItem(RELOADED, String(Date.now()));
+      } catch { return; }
+      location.reload();
     }
-  }, [flush]);
+  }, [setDown]);
+
+  const flush = useCallback(async () => {
+    if (flushing.current || downRef.current || !myQueue().some((x) => !x.error)) return;
+    flushing.current = true;
+    let n = 0;
+    try {
+      await onlyHere(false, async () => {
+        for (const item of myQueue()) { // read again here: another window may have sent some meanwhile
+          if (item.error || (later.current.get(item.id) ?? 0) > Date.now()) continue;
+          const r = await send(item);
+          if (settle(item, r)) n++;
+          if ("conflict" in r) break;
+        }
+      });
+    } catch (e) {
+      lost(e);
+    } finally {
+      flushing.current = false;
+    }
+    if (n) { setSent(n); showBack(); router.refresh(); }
+  }, [router, settle, lost, showBack]);
+
+  // The site answered. A kept copy stays marked (strip up) until its fresh data is on the page.
+  const reached = useCallback((fresh = false) => {
+    if (hasKeptCopy()) {
+      if (!asked.current) { asked.current = true; startRefresh(() => router.refresh()); }
+      if (keptSince() !== null) return;
+    }
+    if (downRef.current) {
+      showBack();
+      // Live updates don't repeat what was missed while offline, so get the page again (unless that just happened).
+      if (!fresh) router.refresh();
+    }
+    setDown(false);
+    flush();
+  }, [router, setDown, showBack, flush]);
+  useEffect(() => {
+    if (!asked.current || refreshing) return;
+    asked.current = false;
+    nowFresh();
+     
+    setSavedAt(Date.now());
+    reached(true);
+  }, [refreshing, reached]);
 
   const probe = useCallback(() => {
     // HEAD: the kept copy (public/sw.js) only answers GET, so this always reaches the site
     const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
     fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store", signal: c.signal })
-      .then((r) => setDown(!r.ok), () => setDown(true))
+      .then((r) => (r.ok ? reached() : setDown(true)), () => setDown(true))
       .finally(() => clearTimeout(t));
-  }, [setDown]);
+  }, [setDown, reached]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this phone's saved choice (not known on the server)
-    try { setFolded(localStorage.getItem(FOLD) === "1"); } catch {}
-    const sync = () => setQueue(readQueue());
+    try { setFolded(localStorage.getItem(FOLD) === "1"); localStorage.removeItem("st-off-saved"); } catch {}
+    const sync = () => setQueue(myQueue());
     sync();
-    const path = location.pathname + location.search;
-    if (navigator.onLine) {
-      // this page came from the site: note when (the kept copy shows this time when offline)
-      const t = savedTimes(); t[path] = Date.now();
-      try { localStorage.setItem(SAVED, JSON.stringify(t)); } catch {}
-    }
-    setSavedAt(savedTimes()[path] || 0);
-    const off = () => setDown(true);
+    const kept = keptSince();
+    setSavedAt(kept ?? Date.now()); // a kept copy: when it was kept. Otherwise this page just came from the site
+    const off = () => setDown(true), typing = () => { typed.current = true; };
     window.addEventListener("offline", off);
     window.addEventListener("online", probe);
+    window.addEventListener("input", typing);
     window.addEventListener(QUEUE_EVENT, sync);
     window.addEventListener("storage", sync);
-    if (!navigator.onLine) setDown(true); else probe();
-    const every = setInterval(() => { if (downRef.current) probe(); else if (readQueue().some((x) => !x.error)) flush(); }, 20000);
+    if (kept !== null || !navigator.onLine) setDown(true);
+    if (navigator.onLine) probe();
+    const every = setInterval(() => { if (downRef.current) probe(); else flush(); }, 20000);
     // keep pages on this phone (not on local test servers unless the address had ?sw=1 once)
     try { if (/[?&]sw=1/.test(location.search)) localStorage.setItem("st-sw", "1"); } catch {}
     const allow = !local() || (() => { try { return localStorage.getItem("st-sw") === "1"; } catch { return false; } })();
-    if ("serviceWorker" in navigator && allow) navigator.serviceWorker.register("/sw.js").catch(() => {});
+    let keep: ReturnType<typeof setTimeout> | undefined;
+    if ("serviceWorker" in navigator && allow) {
+      // A page load is kept by the service worker itself. A tap inside the app isn't one (and on the very first visit the
+      // worker wasn't there yet), so ask for it once the person has stayed a moment.
+      const alreadyKept = !moved && Boolean(navigator.serviceWorker.controller);
+      navigator.serviceWorker.register("/sw.js").catch(() => {});
+      if (!alreadyKept) keep = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current) keepPage(location.pathname + location.search); }); }, 1500);
+    }
+    moved = true;
     return () => {
       window.removeEventListener("offline", off);
       window.removeEventListener("online", probe);
+      window.removeEventListener("input", typing);
       window.removeEventListener(QUEUE_EVENT, sync);
       window.removeEventListener("storage", sync);
       clearInterval(every);
+      clearTimeout(keep);
     };
   }, [probe, setDown, flush]);
 
-  useEffect(() => {
-    if (!clash) return;
-    const esc = (e: KeyboardEvent) => { if (e.key === "Escape") { later.current.set(clash.item.id, Date.now() + 600000); setClash(null); } };
-    window.addEventListener("keydown", esc);
-    return () => window.removeEventListener("keydown", esc);
-  }, [clash]);
-
   const pick = async (mine: boolean) => {
     if (!clash) return;
-    const { item } = clash;
+    const { item, theirs } = clash;
     setClash(null);
     if (!mine) { removeFromQueue(item.id); router.refresh(); flush(); return; }
+    // "Keep mine" goes on top of the version that was shown. If someone changed it once more since, both are shown again.
+    updateQueued(item.id, { base: theirs.updated_at });
     try {
-      const r = await replayExpense(item.groupId, item.expenseId, item.base, item.entries, true);
-      if ("ok" in r) { removeFromQueue(item.id); setSent((s) => s + 1); router.refresh(); }
-      else if ("gone" in r) { removeFromQueue(item.id); setNote(`“${item.summary.description}” was deleted by someone else.`); }
-      else if ("error" in r) updateQueued(item.id, { error: r.error });
-      flush();
-    } catch { setDown(true); }
+      let done = false;
+      await onlyHere(true, async () => { done = settle(item, await send(item, theirs.updated_at)); });
+      if (done) { setSent((s) => s + 1); showBack(); router.refresh(); flush(); }
+    } catch (e) { lost(e); }
   };
 
   const waiting = queue.filter((x) => !x.error).length;
@@ -181,32 +219,14 @@ export function OfflineBar() {
           </div>
         </div>
       ) : null}
-      {/* Portal: inside the sticky header the sheet would sit under the round + button (the header is its own layer) */}
-      {clash && createPortal(
-        <div className="fixed inset-0 z-50 flex items-end justify-center bg-black/40 sm:items-center" onClick={() => { later.current.set(clash.item.id, Date.now() + 600000); setClash(null); }} data-clash>
-          <div role="dialog" aria-modal="true" aria-labelledby="clash-title" className="w-full max-w-md rounded-t-2xl bg-white p-4 text-gray-900 shadow-xl sm:rounded-2xl" onClick={(e) => e.stopPropagation()}>
-            <h2 id="clash-title" className="text-lg font-semibold">Two versions of “{clash.item.summary.description || clash.theirs.description}”</h2>
-            <p className="mt-1 text-sm text-gray-600">You changed it while offline, and it was changed somewhere else too. Pick the one to keep.</p>
-            <div className="mt-3 space-y-2">
-              <div className="rounded-xl border-2 border-gray-200 p-3">
-                <p className="text-xs text-gray-500">Your change (offline) · {when(clash.item.at)}</p>
-                <p className="text-xl font-bold">{money(clash.item.summary.amount, clash.item.summary.currency)}</p>
-                <p className="text-sm text-gray-700">{clash.item.summary.description}</p>
-              </div>
-              <div className="rounded-xl border-2 border-gray-200 p-3">
-                <p className="text-xs text-gray-500">Saved version · {when(new Date(clash.theirs.updated_at).getTime())}</p>
-                <p className="text-xl font-bold">{formatMoney(clash.theirs.amount_cents, clash.theirs.currency)}</p>
-                <p className="text-sm text-gray-700">{clash.theirs.description}</p>
-              </div>
-            </div>
-            <div className="mt-4 flex gap-2">
-              <button type="button" className="flex-1 rounded-xl bg-gray-900 py-3 font-semibold text-white" onClick={() => pick(true)}>Keep mine</button>
-              <button type="button" className="flex-1 rounded-xl border-2 border-gray-900 py-3 font-semibold" onClick={() => pick(false)}>Keep the saved one</button>
-            </div>
-            <p className="mt-2 text-center text-xs text-gray-500">Not sure yet? Tap outside; you&apos;ll be asked again in 10 minutes.</p>
-          </div>
-        </div>,
-        document.body,
+      {clash && (
+        <TwoVersions
+          offline
+          mine={{ ...clash.item.summary, at: clash.item.at }}
+          theirs={clash.theirs}
+          onPick={pick}
+          onLater={() => { later.current.set(clash.item.id, Date.now() + 600000); setClash(null); }}
+        />
       )}
     </>
   );
