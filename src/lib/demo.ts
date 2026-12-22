@@ -8,7 +8,7 @@
 // SQL in RESUME.md.
 import { createClient as createPlainClient, type SupabaseClient } from "@supabase/supabase-js";
 import type { Database } from "@/lib/database.types";
-import { computeItemized, computeSplit, type ItemizedInput, type SplitType } from "@/lib/splits";
+import { computeItemized, computeSplit, type ItemizedInput, type SplitType } from "./splits.ts";
 
 type Client = SupabaseClient<Database>;
 
@@ -16,6 +16,14 @@ export const DEMO_EMAIL_PATTERN = /^demo-[a-z0-9-]+@example\.com$/;
 
 export function isDemoEmail(email: string) {
   return DEMO_EMAIL_PATTERN.test(email);
+}
+
+// A demo is a private sandbox that is deleted after 30 days, so it can't join real groups: what it paid there would be tied
+// to a throwaway account (review 2026-12-21, M10). The demo's own setup joins its sample friends directly.
+export function demoJoinError(email: string | undefined): string | null {
+  return email && isDemoEmail(email)
+    ? "You're in the demo, which can't join real groups. Sign out of the demo, then open the invite link again to join with your own name."
+    : null;
 }
 
 function randomId() {

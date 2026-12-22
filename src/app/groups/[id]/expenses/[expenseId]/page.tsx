@@ -36,10 +36,11 @@ function excerpt(body: string) {
 async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[id]/expenses/[expenseId]">, "params" | "searchParams">) {
   const { id, expenseId } = await params;
   const sp = await searchParams;
-  const { group, expenses, youOr, user } = await loadGroup(id);
+  const { group, expenses, members, youOr, user } = await loadGroup(id);
   const e = expenses.find((x) => x.id === expenseId);
   if (!e) notFound();
   const cat = categoryOf(e.category);
+  const someoneLeft = [e.paid_by, ...e.splits.map((s) => s.user_id)].some((uid) => !members.some((m) => m.id === uid));
 
   const supabase = await createClient();
   const [{ data: comments }, receiptUrl] = await Promise.all([
@@ -75,7 +76,12 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
         </div>
         {e.repeat_interval !== "none" && (
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-brand-50 px-3 py-2 text-sm text-brand-700">
-            <span>🔁 Repeats {repeatLabel}. New copies are added automatically.</span>
+            <span>
+              {/* Only for someone who left before 2026-12-22: since then these stop by themselves (H4). */}
+              {someoneLeft
+                ? <>🔁 Set to repeat {repeatLabel}, but someone in it left the group. Stop repeating it, so nobody is charged by mistake.</>
+                : <>🔁 Repeats {repeatLabel}. New copies are added automatically.</>}
+            </span>
             <ActionButton action={stopRepeating.bind(null, id, e.id)} confirmText="Stop repeating this expense? Copies already added stay." variant="ghost" className="px-2 py-1 text-xs" pendingText="…">
               Stop repeating
             </ActionButton>

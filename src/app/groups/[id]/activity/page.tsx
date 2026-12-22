@@ -52,7 +52,10 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
     switch (kind) {
       case "expense_added":
         return d.recurring ? <>Recurring expense <b>“{String(d.description)}”</b> ({money(d)}) was added automatically</> : <>{a} added <b>“{String(d.description)}”</b> ({money(d)})</>;
-      case "expense_updated": return <>{a} updated <b>“{String(d.description)}”</b> ({money(d)})</>;
+      case "expense_updated":
+        // Written by the database when someone leaves (stop_repeats_of, 2026-12-22).
+        if (d.left_user) return <><b>“{String(d.description)}”</b> ({money(d)}) stopped repeating, because someone in it left the group</>;
+        return <>{a} updated <b>“{String(d.description)}”</b> ({money(d)})</>;
       case "expense_deleted": return <>{a} deleted <b>“{String(d.description)}”</b> ({money(d)})</>;
       case "payment_added": return <>{a} recorded a payment: {who(d.from_user)} paid {d.to_user === user.id ? "you" : who(d.to_user)} {money(d)}</>;
       case "payment_deleted": return <>{a} deleted a payment: {who(d.from_user)} → {who(d.to_user)} {money(d)}</>;

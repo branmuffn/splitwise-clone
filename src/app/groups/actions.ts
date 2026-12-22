@@ -1,7 +1,8 @@
 "use server";
 
 import { redirect } from "next/navigation";
-import { createClient } from "@/lib/supabase/server";
+import { demoJoinError } from "@/lib/demo";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isCurrency } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
 
@@ -22,6 +23,8 @@ export async function joinGroup(_prev: FormState, formData: FormData): Promise<F
   const code = String(formData.get("code") ?? "").trim().toUpperCase();
   if (!/^[A-Z0-9]{6}$/.test(code)) return { error: "Join codes are 6 letters or numbers." };
 
+  const inDemo = demoJoinError((await getCurrentUser())?.email);
+  if (inDemo) return { error: inDemo };
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("join_group", { code });
   if (error) return { error: error.message };
@@ -56,9 +59,22 @@ export async function regenerateCode(groupId: string): Promise<FormState> {
 
 export async function removeMember(groupId: string, userId: string): Promise<FormState> {
   const supabase = await createClient();
+  // What changed besides the member (since migration 20261222100000: a new invite code, and their repeating expenses stop)
+  // is read before and after, so the message only says what really happened.
+  const look = async () => {
+    const [{ data: g }, { data: repeating }] = await Promise.all([
+      supabase.from("groups").select("join_code").eq("id", groupId).maybeSingle(),
+      supabase.from("expenses").select("id").eq("group_id", groupId).neq("repeat_interval", "none"),
+    ]);
+    return { code: g?.join_code, repeating: repeating?.length };
+  };
+  const before = await look();
   const { error } = await supabase.rpc("remove_member", { gid: groupId, uid: userId });
   if (error) return { error: error.message };
-  redirect(`/groups/${groupId}/settings?saved=removed`);
+  const after = await look();
+  const saved = before.code && after.code && before.code !== after.code ? "removedcode" : "removed";
+  const stopped = before.repeating !== undefined && after.repeating !== undefined ? before.repeating - after.repeating : 0;
+  redirect(`/groups/${groupId}/settings?saved=${saved}${stopped > 0 ? `&stopped=${stopped}` : ""}`);
 }
 
 export async function leaveGroup(groupId: string): Promise<FormState> {

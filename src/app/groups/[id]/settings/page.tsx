@@ -24,13 +24,17 @@ const savedMessages: Record<string, string> = {
   "1": "Settings saved.",
   code: "New invite code and link created. The old ones no longer work.",
   removed: "Member removed.",
+  removedcode: "Member removed. The old invite link and code no longer work: the new ones are below.",
   standin: "Added. They can take over their spot from the invite link.",
 };
 
 async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/settings">, "params" | "searchParams">) {
   const { id } = await params;
-  const { saved } = await searchParams;
+  const { saved, stopped } = await searchParams;
   const { group, members, user, balances } = await loadGroup(id);
+  // A repeating expense stops when someone in it is removed (H4, 2026-12-22).
+  const ended = /^removed/.test(String(saved)) && /^[1-9]\d?$/.test(String(stopped)) ? Number(stopped) : 0;
+  const alsoStopped = ended === 1 ? " A repeating expense they were part of stopped repeating." : ended ? ` ${ended} repeating expenses they were part of stopped repeating.` : "";
   const h = await headers();
   const origin = `${h.get("x-forwarded-proto") ?? "http"}://${h.get("host")}`;
   const owes = (uid: string) =>
@@ -40,7 +44,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
     <>
       <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
       <h1 className="text-2xl font-semibold">Group settings</h1>
-      {typeof saved === "string" && savedMessages[saved] && <FormMessage state={{ message: savedMessages[saved] }} />}
+      {typeof saved === "string" && savedMessages[saved] && <FormMessage state={{ message: savedMessages[saved] + alsoStopped }} />}
 
       <Card>
         <GroupSettingsForm action={updateGroupSettings.bind(null, id)} name={group.name} currency={group.default_currency} simplify={group.simplify_debts} />

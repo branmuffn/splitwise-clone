@@ -3,11 +3,14 @@
 import { redirect } from "next/navigation";
 import type { FormState } from "@/app/auth/actions";
 import { parseName } from "@/lib/names";
-import { createClient } from "@/lib/supabase/server";
+import { demoJoinError } from "@/lib/demo";
+import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 // Invite link (/join/<code>). Signed-out visitors type a name and get a name-only account first; then everyone
 // joins with the same join_group RPC the join-code form uses.
 export async function joinByInvite(code: string, _prev: FormState, formData: FormData): Promise<FormState> {
+  const inDemo = demoJoinError((await getCurrentUser())?.email);
+  if (inDemo) return { error: inDemo };
   const supabase = await createClient();
   // "Which one are you?": a stand-in the group added by name (re-checked against this group's list).
   const pickedId = String(formData.get("standin") ?? "");
