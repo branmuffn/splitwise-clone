@@ -1,15 +1,19 @@
 "use client";
 
 import Link from "next/link";
+import { useEffect } from "react";
 import { signIn } from "./actions";
 import { DemoButton } from "./demo-button";
 import { Button, ButtonLink, Card, FormMessage, Input, Label, Logo } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
+import { forgetPages } from "@/lib/kept-pages";
 
 // Sign-in page (Brian picked N1, 2026-11-15): lead with "Start now" (just a name, no sign-up), then the demo.
 // Email sign-in sits behind one tap, and opens by itself when a sign-in attempt fails.
 export function LoginLanding() {
   const { state, formAction: action, pending, submit } = useSafeAction(signIn);
+  // Signed out (also when a session ran out): the pages this phone kept belong to whoever was signed in (M5, 2026-12-22).
+  useEffect(() => void forgetPages(), []);
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">

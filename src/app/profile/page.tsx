@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
-import { signOut } from "@/app/auth/actions";
 import { PageShell } from "@/components/page-shell";
+import { SignOutForm } from "@/components/sign-out-form";
 import { Button, Card, FormMessage, SectionTitle } from "@/components/ui";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { AddEmailForm, PasswordForm, ProfileForm } from "./profile-forms";
@@ -33,9 +33,9 @@ async function Profile({ searchParams }: Pick<PageProps<"/profile">, "searchPara
             This account has no email, so there is no way to sign back in. You would lose access to your groups
             (your friends keep them). Add an email below first.
           </p>
-          <form action={signOut}>
+          <SignOutForm forever>
             <Button type="submit" variant="danger">Sign out anyway</Button>
-          </form>
+          </SignOutForm>
         </Card>
       )}
       <Card>

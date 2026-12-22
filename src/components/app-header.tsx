@@ -1,9 +1,10 @@
 import Link from "next/link";
 import { Suspense } from "react";
-import { signOut } from "@/app/auth/actions";
 import { isDemoEmail } from "@/lib/demo";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { OfflineBar } from "./offline-bar";
+import { SessionMark } from "./session-mark";
+import { SignOutForm } from "./sign-out-form";
 import { Button, Logo } from "./ui";
 
 export function AppHeader() {
@@ -37,10 +38,9 @@ async function DemoBanner() {
           👋 <b>You&apos;re in a demo account.</b> Sam and Riley are sample friends, and everything here is a private sandbox:
           add, edit, or delete anything. Signing out ends the demo.
         </span>{" "}
-        <form action={signOut} className="inline">
-          <input type="hidden" name="next" value="/signup" />
+        <SignOutForm next="/signup" className="inline" forever>
           <button type="submit" className="-my-2.5 py-2.5 font-semibold underline">Create a real account</button>
-        </form>
+        </SignOutForm>
       </div>
     </div>
   );
@@ -51,6 +51,7 @@ async function UserMenu() {
   if (!user) return null;
   return (
     <div className="flex items-center gap-3">
+      <SessionMark id={user.id} />
       {/* ST-05: on phones only the initial shows, so the link was named "A". The name starts with the visible text.
           V1-5 (2026-12-09): the badge is white with a dark teal letter (was white on see-through white, 3.3:1). */}
       <Link
@@ -70,11 +71,11 @@ async function UserMenu() {
           Sign out
         </Link>
       ) : (
-        <form action={signOut}>
+        <SignOutForm forever={isDemoEmail(user.email)}>
           <Button variant="ghost" className="px-3 py-1.5 text-white hover:bg-white/15">
             Sign out
           </Button>
-        </form>
+        </SignOutForm>
       )}
     </div>
   );
