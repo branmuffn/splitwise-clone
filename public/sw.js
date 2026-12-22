@@ -1,8 +1,11 @@
 // Split Tea offline copy (Brian, 2026-12-20: "offline versions"). Registered by src/components/offline-bar.tsx.
 // - Pages: always asked from the site first (fresh data, as before). If nothing answers within 4 s, the copy of that
-//   page kept from the last visit is shown. Pages never opened on this phone show a short note instead.
+//   page kept from the last visit is shown, marked with when it was kept (<html data-st-kept="time">, read by the offline
+//   strip); the late answer is still kept for next time. Without a kept copy it waits 15 s, then shows a short note.
+// - Taps inside the app aren't page loads, so the page asks for those to be kept too (message "keep", 2026-12-22).
 // - App files (/_next/static/...): kept once, they never change.
-// - Signed out (the site sends you to /login): the kept pages are deleted, so the next person on this phone sees nothing.
+// - Signed out (the site sends you to /login, or the page says "forget"): the kept pages are deleted, so the next person on
+//   this phone sees nothing.
 // - Never touched: saving (POST), Supabase, other sites. Saving offline is handled in the page (src/lib/offline-queue.ts).
 const PAGES = "st-pages-v1", FILES = "st-files-v1";
 const SKIP = /^\/(login|signup|auth|forgot-password|reset-password|start|join|opengraph-image|sw\.js|manifest\.webmanifest)/;
@@ -17,7 +20,42 @@ self.addEventListener("activate", (e) => {
   })());
 });
 
-function soon(p, ms) { return Promise.race([p, new Promise((_, no) => setTimeout(() => no(new Error("slow")), ms))]); }
+const after = (ms) => new Promise((ok) => setTimeout(ok, ms));
+// One-time notices ("Payment recorded.") don't make another page: the newest copy is always under the plain address.
+const NOTICES = ["paid", "deleted", "joined", "claimed", "added", "demo", "welcome", "left", "saved", "stopped", "receipt", "password"];
+function keyOf(u) { const k = new URL(u); for (const n of NOTICES) k.searchParams.delete(n); return k.pathname + k.search; }
+const isPage = (r) => r && r.ok && (r.headers.get("content-type") || "").includes("text/html");
+let gen = 0; // goes up when the kept pages are deleted, so an answer still on its way isn't kept afterwards
+function forget() { gen++; return caches.delete(PAGES); }
+
+async function keep(u, r, g) {
+  if (!isPage(r)) return;
+  const body = await r.text(), h = new Headers(r.headers);
+  h.delete("content-encoding"); h.delete("content-length"); h.set("x-st-saved", String(Date.now()));
+  if (g !== gen) return;
+  await (await caches.open(PAGES)).put(keyOf(u), new Response(body, { headers: h }));
+  if (g !== gen) await caches.delete(PAGES);
+  return body;
+}
+
+// The app files a page needs, for one that was opened by a tap (a first visit loads them before this worker is in charge).
+async function keepFiles(body) {
+  const c = await caches.open(FILES);
+  for (const f of new Set((body || "").match(/\/_next\/static\/[^"'\\\s?]+\.(?:js|css|woff2)/g))) {
+    if (await c.match(f)) continue;
+    const r = await fetch(f);
+    if (r.ok) await c.put(f, r);
+  }
+}
+
+const savedAt = (r) => Number(r.headers.get("x-st-saved")) || 0;
+async function kept(u) {
+  const c = await caches.open(PAGES);
+  const r = (await c.match(keyOf(u))) || (await c.matchAll(u.pathname, { ignoreSearch: true })).sort((a, b) => savedAt(b) - savedAt(a))[0];
+  if (!r) return null;
+  return new Response((await r.text()).replace("<html", `<html data-st-kept="${savedAt(r)}"`), { headers: { "content-type": "text/html; charset=utf-8" } });
+}
+
 const NOT_SAVED = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline | Split Tea</title><body style="font:16px/1.5 system-ui,sans-serif;margin:0;background:#f6f7f6;color:#111">
 <div style="background:#1cc29f;color:#fff;padding:14px 16px;font-weight:700">Split Tea</div>
@@ -26,20 +64,25 @@ const NOT_SAVED = `<!doctype html><meta charset="utf-8"><meta name="viewport" co
 <p>Pages you've opened before work offline. This one will too, once you open it with a connection.</p>
 <p><a href="/" style="color:#0b6b59;font-weight:600">Go to your groups</a></p></div></body>`;
 
-async function page(e, u) {
-  // (the response is kept below; FILES never needs updating since Next names each file by its contents)
-  try {
-    const r = await soon(fetch(e.request), 4000);
-    if (r && (r.type === "opaqueredirect" || (r.status >= 300 && r.status < 400))) return r;
-    if (r && r.ok && (r.headers.get("content-type") || "").includes("text/html")) {
-      const c = r.clone(); caches.open(PAGES).then((x) => x.put(u.pathname + u.search, c));
-    }
-    return r;
-  } catch {
-    const kept = (await caches.match(u.pathname + u.search, { cacheName: PAGES })) || (await caches.match(u.pathname, { cacheName: PAGES, ignoreSearch: true }));
-    return kept || new Response(NOT_SAVED, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-st-offline": "1" } });
-  }
+async function page(net, u) {
+  const answer = net.then((r) => ({ r }), () => ({ r: null })); // r null: nothing got through
+  let got = await Promise.race([answer, after(4000)]);
+  if (got && got.r) return got.r;
+  const copy = await kept(u);
+  if (copy) return copy;
+  if (!got) got = await Promise.race([answer, after(11000)]);
+  return (got && got.r) || new Response(NOT_SAVED, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-st-offline": "1" } });
 }
+
+self.addEventListener("message", (e) => {
+  const m = e.data || {};
+  if (m.type === "forget") e.waitUntil(forget());
+  if (m.type !== "keep") return;
+  const u = new URL(m.url, location.origin), g = gen;
+  if (u.origin !== location.origin || SKIP.test(u.pathname)) return;
+  e.waitUntil(fetch(keyOf(u), { credentials: "same-origin", redirect: "manual", headers: { accept: "text/html" } })
+    .then((r) => keep(u, r, g)).then(keepFiles).catch(() => {}));
+});
 
 self.addEventListener("fetch", (e) => {
   const u = new URL(e.request.url);
@@ -51,8 +94,14 @@ self.addEventListener("fetch", (e) => {
     })));
     return;
   }
-  if (e.request.mode === "navigate" && /^\/login/.test(u.pathname)) { e.waitUntil(caches.delete(PAGES)); return; }   // signed out
-  if (e.request.mode === "navigate" && !SKIP.test(u.pathname)) e.respondWith(page(e, u));
+  if (e.request.mode === "navigate" && /^\/login/.test(u.pathname)) { e.waitUntil(forget()); return; }   // signed out
+  if (e.request.mode === "navigate" && !SKIP.test(u.pathname)) {
+    const g = gen;
+    let copy;
+    const net = fetch(e.request).then((r) => { if (isPage(r)) copy = r.clone(); return r; });
+    e.waitUntil(net.then(() => copy && keep(u, copy, g)).catch(() => {}));
+    e.respondWith(page(net, u));
+  }
   // Everything else (page data for in-app links, Supabase...) goes to the network as before. With no connection, an
   // in-app link falls back to a normal page load, which the kept copy above answers.
 });
