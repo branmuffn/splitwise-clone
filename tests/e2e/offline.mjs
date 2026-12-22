@@ -57,6 +57,8 @@ await p.evaluate(() => { const f = document.querySelector('main form'); f.reques
 await p.waitForURL(u => u.pathname === group, { timeout: 15000 }).catch(() => {});
 await p.waitForTimeout(1500);
 ok('new expense kept: "will send" row on the group page', /Taxi to the airport/.test(await p.locator('[data-pending-expenses]').innerText().catch(() => '')));
+const dot = await p.locator('main [title^="Updates appear automatically"]').innerText();
+ok('a page kept from last time says Offline, not Live', /^\s*Offline/.test(dot), dot);
 ok('a double tap keeps it once', (await p.evaluate(() => JSON.parse(localStorage.getItem('st-off-queue') || '[]').filter(q => q.summary.description === 'Taxi to the airport').length)) === 1);
 await p.screenshot({ path: out + '-3-queued.png' });
 // edit offline

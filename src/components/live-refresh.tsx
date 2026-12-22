@@ -1,12 +1,17 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { getBrowserClient } from "@/lib/supabase/client";
 import { OFFLINE_EVENT } from "@/lib/offline-queue";
 import { Announce } from "./announce";
 
 const TABLES = ["expenses", "expense_splits", "payments", "group_members", "expense_comments", "groups"] as const;
+
+function onOfflineChange(changed: () => void) {
+  window.addEventListener(OFFLINE_EVENT, changed);
+  return () => window.removeEventListener(OFFLINE_EVENT, changed);
+}
 
 // Subscribes to Supabase Realtime for one group and re-renders the page when anything changes.
 // Row level security decides which changes this user receives.
@@ -15,12 +20,8 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
   const [status, setStatus] = useState<"connecting" | "live" | "offline">("connecting");
   // Offline (2026-12-20): follow the offline strip's check, so the dot says Offline at once instead of "Live" until
   // Realtime notices; back online it says Connecting… until Realtime is live again.
-  const [noNet, setNoNet] = useState(false);
-  useEffect(() => {
-    const on = () => setNoNet(Boolean((window as unknown as { __stOffline?: boolean }).__stOffline));
-    window.addEventListener(OFFLINE_EVENT, on);
-    return () => window.removeEventListener(OFFLINE_EVENT, on);
-  }, []);
+  // Read when this shows up as well: on a page kept from last time the strip already knows before this listens (2026-12-22).
+  const noNet = useSyncExternalStore(onOfflineChange, () => Boolean((window as unknown as { __stOffline?: boolean }).__stOffline), () => false);
   const shown = noNet ? "offline" : status;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
