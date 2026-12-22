@@ -25,14 +25,15 @@ alter table public.profiles add column if not exists standin_added_by uuid;
 create table if not exists public.groups (
   id         uuid primary key default gen_random_uuid(),
   name       text not null check (char_length(trim(name)) between 1 and 80),
-  join_code  text not null unique check (join_code ~ '^[A-Z0-9]{6}$'),
+  join_code  text not null unique check (join_code ~ '^([A-Z0-9]{6}|[A-Z0-9]{10})$'), -- 6: made before 2026-12-22
   created_by uuid not null references public.profiles (id) on delete cascade,
   created_at timestamptz not null default now()
 );
 alter table public.groups
   add column if not exists default_currency text not null default 'USD'
     check (default_currency ~ '^[A-Z]{3}$'),
-  add column if not exists simplify_debts boolean not null default true;
+  add column if not exists simplify_debts boolean not null default true,
+  add column if not exists time_zone text; -- the creator's (set_group_time_zone); repeating expenses follow it
 
 create table if not exists public.group_members (
   group_id  uuid not null references public.groups (id) on delete cascade,
@@ -270,13 +271,19 @@ security definer
 set search_path = ''
 as $$
 declare
-  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- no 0/O/1/I
+  alphabet constant text := 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; -- 32 letters and digits, no 0/O/1/I
   code text;
+  b bytea;
+  i integer;
 begin
+  -- 10 characters since 2026-12-22 (Brian): an invite never expires, so it must be too long to guess. Older 6-character
+  -- codes keep working until someone makes a new one. The randomness is gen_random_uuid's (made for secrets, unlike
+  -- random()); bytes 6 and 8 of a uuid are partly fixed, so only the last six and the first four are used.
   loop
+    b := uuid_send(gen_random_uuid());
     code := '';
-    for i in 1..6 loop
-      code := code || substr(alphabet, 1 + floor(random() * length(alphabet))::int, 1);
+    foreach i in array array[0, 1, 2, 3, 10, 11, 12, 13, 14, 15] loop
+      code := code || substr(alphabet, 1 + (get_byte(b, i) & 31), 1);
     end loop;
     exit when not exists (select 1 from public.groups where join_code = code);
   end loop;
@@ -288,7 +295,7 @@ $$;
 -- Group RPCs
 -- ============================================================
 
--- Create a group with a unique 6-character join code and add the caller as a member.
+-- Create a group with a unique 10-character join code and add the caller as a member.
 drop function if exists public.create_group(text);
 create or replace function public.create_group(group_name text, group_currency text default 'USD')
 returns uuid
@@ -741,7 +748,7 @@ begin
         when 'biweekly' then interval '2 weeks'
         when 'monthly' then interval '1 month'
         else interval '1 year' end;
-      while (new.repeat_anchor + step * (new.repeat_count + 1))::date <= current_date loop
+      while (new.repeat_anchor + step * (new.repeat_count + 1))::date <= public.group_today(new.group_id) loop
         new.repeat_count := new.repeat_count + 1;
       end loop;
     end if;
@@ -754,6 +761,32 @@ drop trigger if exists reset_repeat_count on public.expenses;
 create trigger reset_repeat_count
   before update of repeat_interval, expense_date on public.expenses
   for each row execute function public.reset_repeat_count();
+
+-- "Today" for a group: in its creator's time zone (Brian, 2026-12-22), or UTC until the creator has opened the group once.
+create or replace function public.group_today(gid uuid)
+returns date
+language sql
+stable
+set search_path = ''
+as $$
+  select (now() at time zone coalesce((select g.time_zone from public.groups g where g.id = gid), 'UTC'))::date;
+$$;
+
+-- The app tells it the creator's time zone when they open the group. Anyone else, and any unknown name, changes nothing.
+create or replace function public.set_group_time_zone(gid uuid, tz text)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  if not public.is_group_member(gid) or not exists (select 1 from pg_catalog.pg_timezone_names z where z.name = tz) then
+    return false;
+  end if;
+  update public.groups set time_zone = tz where id = gid and created_by = auth.uid() and time_zone is distinct from tz;
+  return exists (select 1 from public.groups where id = gid and created_by = auth.uid());
+end;
+$$;
 
 -- Create any recurring copies that have come due (up to today) for a group.
 -- Called whenever a member opens the group or dashboard, so no cron job or secret key is needed.
@@ -791,7 +824,7 @@ begin
     loop
       -- Always count from the anchor so month-end dates don't drift (Jan 31 -> Feb 28 -> Mar 31).
       next_date := (t.repeat_anchor + step * (t.repeat_count + 1))::date;
-      exit when next_date > current_date or made >= 200;
+      exit when next_date > public.group_today(gid) or made >= 200;
 
       insert into public.expenses
         (group_id, description, amount_cents, currency, paid_by, category, notes, expense_date,
@@ -946,6 +979,10 @@ grant  execute on function public.leave_group(uuid)                    to authen
 grant  execute on function public.remove_member(uuid, uuid)            to authenticated;
 grant  execute on function public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text, uuid, timestamptz) to authenticated;
 grant  execute on function public.materialize_recurring(uuid)          to authenticated;
+revoke execute on function public.group_today(uuid)                    from public, anon;
+revoke execute on function public.set_group_time_zone(uuid, text)      from public, anon;
+grant  execute on function public.group_today(uuid)                    to authenticated;
+grant  execute on function public.set_group_time_zone(uuid, text)      to authenticated;
 grant  execute on function public.stop_repeating(uuid)                 to authenticated;
 grant  execute on function public.former_members(uuid)                 to authenticated;
 

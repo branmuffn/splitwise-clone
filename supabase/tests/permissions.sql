@@ -128,7 +128,7 @@ select pg_temp.expect_true('groups: created_by is still Alice',
   $$(select created_by from public.groups where id = current_setting('test.gid')::uuid)
     = '00000000-0000-4000-8000-0000000000a1'$$);
 select pg_temp.expect_true('groups: regenerate_join_code still works (SECURITY DEFINER)',
-  $$public.regenerate_join_code(current_setting('test.gid')::uuid) ~ '^[A-Z0-9]{6}$'$$);
+  $$public.regenerate_join_code(current_setting('test.gid')::uuid) ~ '^[A-Z0-9]{10}$'$$);
 select pg_temp.expect_true('groups: join code was actually changed',
   $$(select join_code from public.groups where id = current_setting('test.gid')::uuid) <> current_setting('test.code')$$);
 

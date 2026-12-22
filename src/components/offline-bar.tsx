@@ -3,7 +3,7 @@
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { replayExpense } from "@/app/groups/expense-actions";
-import { hasKeptCopy, keepPage, keptSince, nowFresh } from "@/lib/kept-pages";
+import { hasKeptCopy, keepNearby, keepPage, keptSince, nowFresh } from "@/lib/kept-pages";
 import { isNetworkError } from "@/lib/net-errors";
 import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
 import type { ExpenseVersion } from "@/lib/save-expense";
@@ -45,6 +45,7 @@ export function OfflineBar() {
   const setDown = useCallback((v: boolean) => {
     (window as unknown as { __stOffline?: boolean }).__stOffline = v;
     window.dispatchEvent(new Event(OFFLINE_EVENT));
+    if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "down", down: v }); // so taps get the saved copy at once
     downRef.current = v;
     setDownState(v);
   }, []);
@@ -149,7 +150,7 @@ export function OfflineBar() {
     // keep pages on this phone (not on local test servers unless the address had ?sw=1 once)
     try { if (/[?&]sw=1/.test(location.search)) localStorage.setItem("st-sw", "1"); } catch {}
     const allow = !local() || (() => { try { return localStorage.getItem("st-sw") === "1"; } catch { return false; } })();
-    let keep: ReturnType<typeof setTimeout> | undefined;
+    let keep: ReturnType<typeof setTimeout> | undefined, near: ReturnType<typeof setTimeout> | undefined, stopNear = () => {};
     if ("serviceWorker" in navigator && allow) {
       // A page load is kept by the service worker itself. A tap inside the app isn't one (and on the very first visit the
       // worker wasn't there yet), so ask for it once the person has stayed a moment.
@@ -157,6 +158,7 @@ export function OfflineBar() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
       if (!alreadyKept) keep = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current) keepPage(location.pathname + location.search); }); }, 1500);
     }
+    if ("serviceWorker" in navigator && allow) near = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current && kept === null) stopNear = keepNearby(location.pathname); }); }, 2000);
     moved = true;
     return () => {
       window.removeEventListener("offline", off);
@@ -165,7 +167,7 @@ export function OfflineBar() {
       window.removeEventListener(QUEUE_EVENT, sync);
       window.removeEventListener("storage", sync);
       clearInterval(every);
-      clearTimeout(keep);
+      clearTimeout(keep); clearTimeout(near); stopNear();
     };
   }, [probe, setDown, flush]);
 

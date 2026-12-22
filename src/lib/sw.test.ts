@@ -32,7 +32,7 @@ function phone() {
     skipWaiting: () => {}, clients: { claim: async () => {} }, registration: {},
   };
   vm.runInNewContext(code, {
-    self, location: { origin: SITE }, URL, Response, Headers, Request, Promise, Date: FakeDate,
+    self, location: { origin: SITE }, URL, Response, Headers, Request, Promise, AbortController, Date: FakeDate,
     caches: {
       open: async (n: string) => cache(n), keys: async () => [...stores.keys()], delete: async (n: string) => stores.delete(n),
       match: async (x: unknown, o?: { cacheName?: string; ignoreSearch?: boolean }) => (o?.cacheName ? cache(o.cacheName).match(x, o) : undefined),
@@ -57,8 +57,14 @@ function phone() {
     },
     open(path: string) {
       const out: { answer?: Promise<Response> } = {};
-      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "navigate" }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: (x: Promise<unknown>) => { later.push(x); } });
+      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "navigate", headers: new Headers() }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: (x: Promise<unknown>) => { later.push(x); } });
       return out.answer;
+    },
+    // A tap on a link inside the app: Next asks for the page's data. ahead: Next loading it before anyone taps.
+    tap(path: string, ahead = false) {
+      const out: { answer?: Promise<Response> } = {}, headers = new Headers({ rsc: "1", ...(ahead ? { "next-router-prefetch": "1" } : {}) });
+      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "cors", headers }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: () => {} });
+      return out.answer!;
     },
     async tell(data: unknown) { listeners.message?.({ data, waitUntil: (x: Promise<unknown>) => { later.push(x); } }); for (let i = 0; i < 8; i++) await tick(); },
     settle: () => Promise.allSettled(later),
@@ -169,4 +175,54 @@ test("sign-in, invite and other sites' pages are never kept, and an error page d
   assert.equal((await p.open("/groups/1"))!.status, 500);
   p.site = down;
   assert.match(await (await p.open("/groups/1"))!.text(), /x<\/body>/);
+});
+
+// Brian, 2026-12-22: offline on his phone the page opened, but no tap did anything. In airplane mode with a VPN on, a request
+// doesn't fail: it is never answered, and Next waits for it forever.
+const never = () => new Promise<Response>(() => {});
+const done = async (x: Promise<Response>) => { let r: Response | undefined; x.then((v) => { r = v; }); await tick(); await tick(); return r; };
+
+test("a tap that is never answered fails after 4 seconds, and the next one almost at once", async () => {
+  const p = phone();
+  p.site = html("group");
+  await p.tell({ type: "keep", url: "/groups/1" });
+  p.site = never;
+  const first = p.tap("/groups/1?_rsc=a");
+  await p.wait(3900); assert.equal(await done(first), undefined);
+  await p.wait(200); assert.equal((await done(first))?.type, "error");
+  const second = p.tap("/groups/1?_rsc=b");
+  await p.wait(700); assert.equal((await done(second))?.type, "error");
+  const whole = p.open("/groups/1")!; // what Next does then: open the page itself
+  await p.wait(700); assert.match(await (await done(whole))!.text(), /group/);
+});
+
+test("told it is offline, the first tap doesn't wait either; back online, a slow answer gets its time again", async () => {
+  const p = phone();
+  p.site = html("group");
+  await p.tell({ type: "keep", url: "/groups/1" });
+  p.site = never;
+  await p.tell({ type: "down", down: true });
+  const t = p.tap("/groups/1"); await p.wait(700); assert.equal((await done(t))?.type, "error");
+  await p.tell({ type: "down", down: false });
+  let answer!: (r: Response) => void;
+  p.site = () => new Promise((ok) => { answer = ok; });
+  const slow = p.tap("/groups/1"); await p.wait(3000); assert.equal(await done(slow), undefined);
+  answer(new Response("data")); assert.equal(await (await done(slow))!.text(), "data");
+});
+
+test("a page that isn't on the phone gets 12 seconds before a tap gives up", async () => {
+  const p = phone();
+  p.site = never;
+  const t = p.tap("/groups/9");
+  await p.wait(11000); assert.equal(await done(t), undefined);
+  await p.wait(1500); assert.equal((await done(t))?.type, "error");
+});
+
+test("loading ahead that gets no answer doesn't count as offline", async () => {
+  const p = phone();
+  p.site = html("group");
+  await p.tell({ type: "keep", url: "/groups/1" });
+  p.site = never;
+  p.tap("/groups/1", true); await p.wait(5000);
+  const t = p.tap("/groups/1"); await p.wait(1000); assert.equal(await done(t), undefined);
 });

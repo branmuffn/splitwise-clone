@@ -17,6 +17,9 @@ export async function forgetPages() {
   try {
     await caches.delete(PAGES);
   } catch {}
+  try {
+    for (const k of Object.keys(sessionStorage)) if (k.startsWith("st-near")) sessionStorage.removeItem(k);
+  } catch {}
   await tell({ type: "forget" });
 }
 
@@ -33,4 +36,19 @@ export function keptSince(): number | null {
 export const hasKeptCopy = () => document.documentElement.dataset.stKept !== undefined;
 export function nowFresh() {
   delete document.documentElement.dataset.stKept;
+}
+
+// Pages one tap away are kept too, so the first tap offline has something to show (Brian, 2026-12-22: only pages opened
+// before were kept). From the group list: the groups on it. From a group: its Add page. One at a time, at most every 30 minutes.
+export function keepNearby(path: string) {
+  const at = "st-near" + path;
+  try {
+    if (Date.now() - Number(sessionStorage.getItem(at)) < 30 * 60000) return () => {};
+    sessionStorage.setItem(at, String(Date.now()));
+  } catch {}
+  const group = /^\/groups\/[0-9a-f-]{36}$/;
+  const links = [...document.querySelectorAll<HTMLAnchorElement>("main a[href]")].map((a) => a.getAttribute("href") ?? "");
+  const next = path === "/" ? [...new Set(links.filter((h) => group.test(h)))].slice(0, 8) : group.test(path) ? [`${path}/expenses/new`] : [];
+  const timers = next.map((h, i) => setTimeout(() => keepPage(h), 1000 + i * 700));
+  return () => timers.forEach(clearTimeout);
 }

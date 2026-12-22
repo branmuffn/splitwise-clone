@@ -179,6 +179,7 @@ export type Database = {
       stop_repeating: { Args: { eid: string }; Returns: boolean }; // these two: migration 20261222100000
       former_members: { Args: { gid: string }; Returns: { id: string; name: string }[] };
       materialize_recurring: { Args: { gid: string }; Returns: number };
+      set_group_time_zone: { Args: { gid: string; tz: string }; Returns: boolean }; // migration 20261222160000
       is_group_member: { Args: { gid: string }; Returns: boolean };
     };
     Enums: Record<never, never>;

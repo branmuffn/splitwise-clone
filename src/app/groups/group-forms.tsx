@@ -37,12 +37,12 @@ export function JoinGroupForm() {
       <h2 className="mb-3 font-semibold">Join with a code</h2>
       <form action={action} onSubmit={submit} className="space-y-3">
         <div>
-          <Label htmlFor="join-code">6-character code</Label>
+          <Label htmlFor="join-code">Invite code</Label>
           <Input
             id="join-code"
             name="code"
             placeholder="ABC123"
-            maxLength={6}
+            maxLength={10}
             autoCapitalize="characters"
             autoComplete="off"
             className="font-mono uppercase tracking-widest"

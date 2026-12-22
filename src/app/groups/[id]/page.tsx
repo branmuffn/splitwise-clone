@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
+import { GroupTimeZone } from "@/components/group-time-zone";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
 import { Avatar, BackLink, ButtonLink, Card, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
@@ -107,6 +108,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
       <div className="flex items-center justify-between">
         <BackLink href="/">All groups</BackLink>
         <LiveRefresh groupId={id} />
+        {group.created_by === user.id && <GroupTimeZone groupId={id} />}
       </div>
       {notice && <FormMessage state={{ message: notice }} />}
 

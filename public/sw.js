@@ -64,9 +64,29 @@ const NOT_SAVED = `<!doctype html><meta charset="utf-8"><meta name="viewport" co
 <p>Pages you've opened before work offline. This one will too, once you open it with a connection.</p>
 <p><a href="/" style="color:#0b6b59;font-weight:600">Go to your groups</a></p></div></body>`;
 
+// A dead connection (2026-12-22, Brian's phone in airplane mode with a VPN on): requests don't fail, they never answer. Once
+// one has gone unanswered, or the page says it is offline, saved pages come almost at once instead of after 4 seconds.
+let deadUntil = 0;
+const dead = () => Date.now() < deadUntil;
+const mark = (isDead) => { deadUntil = isDead ? Date.now() + 60000 : 0; };
+
+// A tap on a link inside the app asks for the page's data, not the page. No answer in time: say it failed, and Next opens
+// the page itself, which gets the saved copy below. Without this the tap did nothing at all.
+async function data(req, u) {
+  const early = req.headers.get("next-router-prefetch") !== null; // loading ahead: nobody is waiting for it
+  const stop = new AbortController(); // a request left hanging would hold up the ones after it, once there is signal again
+  let gaveUp = false;
+  const answer = fetch(req, { signal: stop.signal }).then((r) => { mark(false); return r; }, () => { if (!early && !gaveUp) mark(true); return null; });
+  let got = await Promise.race([answer, after(dead() ? 600 : 4000)]);
+  if (got === undefined && !dead() && !(await kept(u))) got = await Promise.race([answer, after(8000)]);
+  if (got === undefined) { gaveUp = true; stop.abort(); if (!early) mark(true); }
+  return got || Response.error();
+}
+
 async function page(net, u) {
-  const answer = net.then((r) => ({ r }), () => ({ r: null })); // r null: nothing got through
-  let got = await Promise.race([answer, after(4000)]);
+  const answer = net.then((r) => { mark(false); return { r }; }, () => { mark(true); return { r: null }; }); // r null: nothing got through
+  let got = await Promise.race([answer, after(dead() ? 600 : 4000)]);
+  if (!got) mark(true);
   if (got && got.r) return got.r;
   const copy = await kept(u);
   if (copy) return copy;
@@ -77,6 +97,7 @@ async function page(net, u) {
 self.addEventListener("message", (e) => {
   const m = e.data || {};
   if (m.type === "forget") e.waitUntil(forget());
+  if (m.type === "down") mark(Boolean(m.down));
   if (m.type !== "keep") return;
   const u = new URL(m.url, location.origin), g = gen;
   if (u.origin !== location.origin || SKIP.test(u.pathname)) return;
@@ -95,10 +116,16 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (e.request.mode === "navigate" && /^\/login/.test(u.pathname)) { e.waitUntil(forget()); return; }   // signed out
+  if (e.request.mode !== "navigate" && e.request.headers.get("rsc") !== null && !SKIP.test(u.pathname)) {
+    e.respondWith(data(e.request, u));
+    return;
+  }
   if (e.request.mode === "navigate" && !SKIP.test(u.pathname)) {
     const g = gen;
     let copy;
-    const net = fetch(e.request).then((r) => { if (isPage(r)) copy = r.clone(); return r; });
+    const stop = new AbortController(); // a slow page may still come and be kept; after 20 seconds let it go
+    const net = fetch(e.request, { signal: stop.signal }).then((r) => { if (isPage(r)) copy = r.clone(); return r; });
+    after(20000).then(() => { if (!copy) stop.abort(); });
     e.waitUntil(net.then(() => copy && keep(u, copy, g)).catch(() => {}));
     e.respondWith(page(net, u));
   }

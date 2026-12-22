@@ -10,7 +10,7 @@ import { readFileSync } from "node:fs";
 import { apply, defaultFiles, here, newDb } from "./db.mjs";
 
 const own = process.argv.slice(2).map((f) => path.resolve(f));
-const files = own.length ? own : [...defaultFiles(), defaultFiles().at(-1)]; // twice: it must be safe to run again
+const files = own.length ? own : [...defaultFiles(), ...defaultFiles().slice(-2)]; // the last two twice: they must be safe to run again
 const db = await newDb();
 for (const f of files) await apply(db, f);
 
@@ -231,14 +231,15 @@ await story("H1 preview query", async () => {
 
 await story("H1 the nightly job", async () => {
   const jobs = () => admin("select jobname, schedule, command, active from cron.job where jobname = 'cleanup-demo-accounts'");
-  const newest = files.at(-1);
+  const cleanup = files.find((f) => f.endsWith("20261222100000_review_fixes.sql")) ?? files.at(-1); // the one with the job
   const want = [{ jobname: "cleanup-demo-accounts", schedule: "0 4 * * *", command: "select public.cleanup_old_demo_accounts()", active: true }];
-  await apply(db, newest);
+  await apply(db, cleanup);
   check("job: still there once when it already existed", JSON.stringify(await jobs()) === JSON.stringify(want), await jobs());
   await admin("select cron.unschedule('cleanup-demo-accounts')");
   check("job: gone after Brian switches it off by hand", (await jobs()).length === 0);
-  await apply(db, newest);
+  await apply(db, cleanup);
   check("job: back on after the migration, same name and time", JSON.stringify(await jobs()) === JSON.stringify(want), await jobs());
+  if (cleanup !== files.at(-1)) await apply(db, files.at(-1)); // the later migration again, as it would be for real
   const a = await real("Ann");
   for (const fn of ["cleanup_old_demo_accounts()", "cleanup_plan()"])
     check(`job: signed-in people can't run ${fn}`, /permission denied/.test(await fails(as(a, `select * from public.${fn}`))));
@@ -379,6 +380,43 @@ await story("M4", async () => {
   check("M4: when both were on an expense it becomes By amount, 6000 and 3000", x.t === "exact" && x.s[b] === 6000 && x.s[a] === 3000, x);
   check("M4: the same for By %, with the old percentages gone", y.t === "exact" && y.d === null && y.s[b] === 10000, y);
   check("M4: an expense with only the stand-in stays as it was", z.t === "equal" && z.s[b] === 3000, z);
+});
+
+// ---------------------------------------------------------------- 2026-12-22: longer invite codes, repeats in the creator's time zone
+
+await story("codes", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cy")];
+  const g = await group(a, b);
+  const code = () => one("select join_code from public.groups where id = $1", [g]);
+  check("codes: a new group gets 10 characters, no 0/O/1/I", /^[A-HJ-NP-Z2-9]{10}$/.test(await code()), await code());
+  await admin("update public.groups set join_code = 'OLD123' where id = $1", [g]);
+  await as(c, "select public.join_group($1)", [" old123 "]);
+  check("codes: an older 6-character code still lets people in", (await one("select count(*)::int from public.group_members where group_id = $1", [g])) === 3);
+  check("codes: other lengths are refused", /groups_join_code_check/.test(await fails(admin("update public.groups set join_code = 'ABCDEFG' where id = $1", [g]))));
+  const many = (await admin("select public.new_join_code() c from generate_series(1, 300)")).map((r) => r.c);
+  check("codes: 300 in a row are all different and use every letter and digit", new Set(many).size === 300 && new Set(many.join("")).size === 32, new Set(many.join("")).size);
+});
+
+await story("time zone", async () => {
+  const [a, b, x] = [await real("Ann"), await real("Ben"), await real("Xi")];
+  const g = await group(a, b);
+  const set = async (who, tz) => Object.values((await as(who, "select public.set_group_time_zone($1, $2)", [g, tz]))[0])[0];
+  const zone = () => one("select time_zone from public.groups where id = $1", [g]);
+  const today = () => one("select public.group_today($1)::text", [g]);
+  check("time zone: UTC until the creator has opened the group", (await zone()) === null && (await today()) === (await one("select (now() at time zone 'UTC')::date::text")));
+  check("time zone: another member, a stranger and a made-up name change nothing", !(await set(b, "Asia/Shanghai")) && !(await set(x, "Asia/Shanghai")) && !(await set(a, "Mars/Base")) && (await zone()) === null);
+  // Pago Pago is 25 hours behind Kiritimati, so their dates always differ.
+  const early = await one("select (now() at time zone 'Pacific/Kiritimati')::date::text");
+  const id = await save(a, g, a, { [a]: 500, [b]: 500 }, { description: "Bus", repeat: "weekly", date: await one("select (($1)::date - 7)::text", [early]) });
+  check("time zone: the creator's is saved", (await set(a, "Pacific/Pago_Pago")) && (await zone()) === "Pacific/Pago_Pago");
+  await fill(b, g);
+  check("time zone: not added while it is still yesterday for the creator, whoever opens the group", (await copies(id)).length === 0, await copies(id));
+  await set(a, "Pacific/Kiritimati");
+  await fill(b, g); await fill(a, g);
+  check("time zone: added once, on the day it starts for the creator", JSON.stringify(await copies(id)) === JSON.stringify([early]), await copies(id));
+  await set(a, "Pacific/Pago_Pago"); await fill(a, g);
+  check("time zone: flying back does not add it again", (await copies(id)).length === 1, await copies(id));
+  check("time zone: no line in the group's activity", (await one("select count(*)::int from public.activity where group_id = $1 and kind like 'group%'", [g])) === 0);
 });
 
 // ---------------------------------------------------------------- M9: a removed person's old link

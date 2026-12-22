@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Card, Logo } from "@/components/ui";
+import { isJoinCode } from "@/lib/join-code";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { joinByInvite } from "../actions";
 import { JoinForm } from "./join-form";
@@ -9,7 +10,7 @@ import { JoinForm } from "./join-form";
 export async function generateMetadata({ params }: PageProps<"/join/[code]">): Promise<Metadata> {
   const code = decodeURIComponent((await params).code).trim().toUpperCase();
   const supabase = await createClient();
-  const name = /^[A-Z0-9]{6}$/.test(code) ? (await supabase.rpc("group_invite_preview", { code })).data?.[0]?.name : undefined;
+  const name = isJoinCode(code) ? (await supabase.rpc("group_invite_preview", { code })).data?.[0]?.name : undefined;
   const title = name ? `Join ${name} on Split Tea` : "Join a group on Split Tea";
   const description = "Tap to join with just your name. No sign-up.";
   // `absolute`: the title already ends in "Split Tea", so skip the layout's "| Split Tea" template (ST-01).
@@ -19,7 +20,7 @@ export async function generateMetadata({ params }: PageProps<"/join/[code]">): P
 // Invite link: /join/<join code>. Friends open it, type a name, and land in the group (no sign-up).
 export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
   const code = decodeURIComponent((await params).code).trim().toUpperCase();
-  const valid = /^[A-Z0-9]{6}$/.test(code);
+  const valid = isJoinCode(code);
   const supabase = await createClient();
   const user = await getCurrentUser();
 
