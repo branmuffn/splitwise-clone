@@ -396,6 +396,80 @@ await story("M9", async () => {
   check("M9: removing a name nobody joined with keeps the link others may be about to use", (await code()) === kept);
 });
 
+// ---------------------------------------------------------------- H2: editing an expense with someone who left
+
+await story("H2 at the database", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  const shared = await save(a, g, a, { [a]: 1000, [b]: 1000, [c]: 1000 });
+  const paid = await save(c, g, c, { [c]: 1000 });
+  await pay(c, g, c, a, 1000);
+  await as(c, "select public.leave_group($1)", [g]);
+  const before = await books();
+  // The app changes only these four columns when the money stays the same.
+  const retitle = async (id) => { try { return (await as(b, "update public.expenses set description = 'Dinner out', category = 'food', notes = 'x', expense_date = $2 where id = $1 returning id", [id, day(1)])).length; } catch { return 0; } };
+  check("H2: a title, category, date or note still saves when someone with a share left", (await retitle(shared)) === 1);
+  check("H2: and the shares, the payer and every balance stay", unchanged(before, await books()).length === 0 && (await lopsided()).length === 0);
+  check("H2: when the payer left the database refuses, so the app says why", (await retitle(paid)) === 0);
+});
+
+// ---------------------------------------------------------------- What the bugs left in old data: counted, never changed
+
+await story("past_data_check.sql", async () => {
+  const sql = readFileSync(here("supabase/past_data_check.sql"), "utf8");
+  // Inside a read-only transaction: Postgres itself refuses if the file would write anything.
+  const look = async () => {
+    await db.exec("reset role; begin read only;");
+    try { return Object.fromEntries((await rows(sql)).map((r) => [r.nr, r.how_many])); } finally { await db.exec("rollback;"); }
+  };
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  // An ordinary group: nothing to report.
+  const zero = await look();
+  await save(a, g, a, { [a]: 334, [b]: 333, [c]: 333 });
+  await save(a, g, a, { [a]: 667, [b]: 333 }, { type: "shares", description: "Lunch", details: { values: { [a]: "2", [b]: "1" } } });
+  await save(a, g, a, { [a]: 3333, [b]: 6667 }, { type: "percent", details: { values: { [a]: "33.33", [b]: "66.67" } } });
+  await save(a, g, a, { [a]: 100, [b]: 900 }, { type: "exact", description: "Taxi" });
+  await save(a, g, a, { [a]: 500, [b]: 500 }, { description: "Internet", date: day(70), repeat: "monthly" });
+  await fill(a, g);
+  await pay(b, g, b, a, 500); await pay(b, g, b, a, 700);
+  const usual = await look();
+  check("past data: an ordinary group gives no hits", JSON.stringify(usual) === JSON.stringify(zero), [zero, usual]);
+
+  // The same rows the old bugs left behind.
+  const rent = await save(a, g, a, { [a]: 400, [c]: 400 }, { description: "Rent", date: day(70), repeat: "monthly" });
+  await fill(a, g);
+  const copy = (source, date, later) => admin(`with n as (insert into public.expenses (group_id, description, amount_cents, paid_by, created_by, expense_date, recurring_source_id, created_at)
+      select group_id, description, amount_cents, paid_by, created_by, $2, id, now() + $3::interval from public.expenses where id = $1 returning id, group_id)
+    insert into public.expense_splits (expense_id, group_id, user_id, share_cents) select n.id, n.group_id, s.user_id, s.share_cents from n, public.expense_splits s where s.expense_id = $1`, [source, date, later]);
+  await admin("update public.expenses set created_at = now() - interval '1 day' where recurring_source_id = $1", [rent]);
+  await copy(rent, day(50), "-1 hour");
+  let now = await look();
+  check("past data 1: a copy filled in again", now[1] - usual[1] === 1, now);
+  await as(b, "select public.save_expense(p_expense_id => null, p_group_id => $1, p_description => 'x', p_amount_cents => 100, p_currency => 'USD', p_paid_by => $2, p_category => 'general', p_notes => null, p_expense_date => current_date, p_split_type => 'equal', p_splits => $3)", [g, b, JSON.stringify([{ user_id: b, share_cents: 100 }])]);
+  await admin("delete from public.group_members where group_id = $1 and user_id = $2", [g, c]);
+  await copy(rent, day(0), "1 minute");
+  now = await look();
+  check("past data 2, 3, 4: charged after leaving, still repeating, not at zero", now[2] - usual[2] === 1 && now[3] - usual[3] === 1 && now[4] - usual[4] === 1, now);
+  const x = await save(a, g, a, { [a]: 500, [b]: 500 }, { description: "Boat" });
+  await admin("delete from public.expense_splits where expense_id = $1 and user_id = $2", [x, b]);
+  const y = await save(a, g, a, { [a]: 500, [b]: 500 }, { description: "Bus" });
+  await admin("delete from public.expenses where id = $1", [y]); // the nightly job has no signed-in person
+  const z = await save(a, g, a, { [a]: 3000, [b]: 6000 }, { description: "Merged" });
+  await save(a, g, a, { [a]: 3000, [b]: 6000 }, { description: "Items", type: "itemized", details: { items: [{ name: "Pizza", price_cents: 9000, user_ids: [a, b, b] }], tax_cents: 0, tip_cents: 0 } });
+  await save(a, g, a, { [a]: 100, [b]: 900 }, { type: "exact", description: "Taxi" });
+  await pay(b, g, b, a, 500);
+  await save(a, g, a, { [a]: 100 }, { description: "Old", date: "1926-12-20" });
+  const books1 = await books();
+  now = await look();
+  check("past data 5: shares that don't add up", now[5] - usual[5] === 1, now);
+  check("past data 6: a deletion with nobody behind it", now[6] - usual[6] === 1, now);
+  check("past data 7: shares merged by \"That's me\"", now[7] - usual[7] === 2, [now, z]);
+  check("past data 8, 9: the same expense and the same payment twice", now[8] - usual[8] === 1 && now[9] - usual[9] === 1, now);
+  check("past data 10: a date in 1926", now[10] - usual[10] === 1, now);
+  check("past data: looking changes nothing", JSON.stringify(books1) === JSON.stringify(await books()));
+});
+
 console.log(`SUMMARY  ${passed + failed} checks, ${passed} passed, ${failed} failed`);
 await db.close();
 process.exit(failed ? 1 : 0);
