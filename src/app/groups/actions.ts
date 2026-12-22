@@ -2,6 +2,7 @@
 
 import { redirect } from "next/navigation";
 import { demoJoinError } from "@/lib/demo";
+import { cleanJoinCode, isJoinCode } from "@/lib/join-code";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isCurrency } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
@@ -20,8 +21,8 @@ export async function createGroup(_prev: FormState, formData: FormData): Promise
 }
 
 export async function joinGroup(_prev: FormState, formData: FormData): Promise<FormState> {
-  const code = String(formData.get("code") ?? "").trim().toUpperCase();
-  if (!/^[A-Z0-9]{6}$/.test(code)) return { error: "Join codes are 6 letters or numbers." };
+  const code = cleanJoinCode(String(formData.get("code") ?? ""));
+  if (!isJoinCode(code)) return { error: "That code doesn't look right. It has 10 letters and numbers (older ones have 6)." };
 
   const inDemo = demoJoinError((await getCurrentUser())?.email);
   if (inDemo) return { error: inDemo };

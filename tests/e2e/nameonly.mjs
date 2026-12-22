@@ -28,7 +28,7 @@ await step("start with just a name", async () => {
 await step("create a group and get its invite link", async () => {
   r = await N.submit("/", "name", { name: `Cabin ${run}`, currency: "USD" });
   g = r.url.pathname;
-  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
+  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)?.[1];
   link = /data-invite-url="([^"]+)"/.exec(r.html)?.[1];
   check("group page has Copy invite link", r.text.includes("Copy invite link") && Boolean(link) && link.endsWith(`/join/${code}`), link);
   // Second look point 1 (2026-12-16): no "settled up" praise for a group with nothing in it.

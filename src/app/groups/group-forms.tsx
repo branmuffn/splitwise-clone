@@ -41,8 +41,8 @@ export function JoinGroupForm() {
           <Input
             id="join-code"
             name="code"
-            placeholder="ABC123"
-            maxLength={10}
+            placeholder="ABCDE12345"
+            maxLength={200}
             autoCapitalize="characters"
             autoComplete="off"
             className="font-mono uppercase tracking-widest"

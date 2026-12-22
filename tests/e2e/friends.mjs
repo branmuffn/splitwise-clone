@@ -15,7 +15,7 @@ const addExpense = async (who, g, description, amount, paidBy, include) => {
     split_type: "equal", ...Object.fromEntries(include.map((n) => [`include_${ids[n]}`, "on"])),
   });
 };
-const codeOf = (html) => /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(html)?.[1];
+const codeOf = (html) => /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(html)?.[1];
 // Visible text of the friend row that starts with `name` on the Friends tab.
 const row = (t, name) => t.slice(t.indexOf(name), t.indexOf(name) + 90);
 

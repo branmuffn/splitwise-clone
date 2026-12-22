@@ -29,7 +29,7 @@ await step("a group in yuan", async () => {
   check("new group picker says RMB", option(r.html, "CNY", "RMB · Chinese Yuan"), (/<option[^>]*value="CNY"[^>]*>[^<]*/.exec(r.html) ?? [""])[0]);
   r = await L.submit("/", "name", { name: `Beijing ${run}`, currency: "CNY" });
   gid = r.url.pathname.split("/")[2]; g = `/groups/${gid}`;
-  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
+  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)?.[1];
   check("group created, header says RMB", r.text.includes("· RMB") && !r.text.includes("CNY") && Boolean(code), r.text.slice(0, 300));
   r = await W.submit(`/join/${code}`, "name", { name: wei });
   check("Wei joined", r.url.pathname === g, r.url.href);

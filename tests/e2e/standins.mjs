@@ -34,7 +34,7 @@ await step("Brian starts a trip and adds two people who haven't joined", async (
   await B.submit("/start", "name", { name: brian });
   r = await B.submit("/", "name", { name: `Trip ${run}`, currency: "USD" });
   g = r.url.pathname;
-  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
+  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)?.[1];
   // Second look point 1 (2026-12-16): a group with only you asks "Who are you splitting with?" with add-by-name inline.
   check("just-you group asks who you split with", r.text.includes("Who are you splitting with?") && r.html.includes('id="add-person"') && !r.text.includes("Who owes whom"), r.text.slice(0, 400));
   r = await addPerson(B, "   ");

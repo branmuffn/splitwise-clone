@@ -94,7 +94,7 @@ await step("signup", async () => {
 await step("create group", async () => {
   r = await A.submit("/", "name", { name: `Euro trip ${run}`, currency: "EUR" });
   gid = r.url.pathname.split("/")[2];
-  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
+  code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)?.[1];
   g = `/groups/${gid}`;
   check("group created with EUR default", r.text.includes("· EUR") && Boolean(code), r.text.slice(0, 300));
   await B.submit("/", "code", { code });
@@ -221,7 +221,7 @@ await step("rename + activity", async () => {
 await step("members, codes, leave, remove", async () => {
   await C.submit("/", "code", { code });
   r = await A.click(`${g}/settings`, "New code");
-  const newCode = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)?.[1];
+  const newCode = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)?.[1];
   check("new invite code", r.text.includes("New invite code and link created") && newCode && newCode !== code);
   r = await D.submit("/", "code", { code });
   check("old code rejected", r.html.includes("No group found with that code"));

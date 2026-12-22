@@ -21,7 +21,7 @@ await step("setup", async () => {
   r = await A.submit("/", "name", { name: `V3 ${run}`, currency: "USD" });
   g = r.url.pathname;
   gid = g.split("/")[2];
-  const code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6})/.exec(r.html)[1];
+  const code = /tracking-\[0\.3em\][^>]*>([A-Z0-9]{6,12})/.exec(r.html)[1];
   await B.submit("/", "code", { code });
   ids = memberIds((await A.get(`${g}/expenses/new`)).html);
   check("setup: group with Alice + Bob", Boolean(ids.Alice && ids.Bob));
