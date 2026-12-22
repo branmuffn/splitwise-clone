@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, Card, FormMessage, Input, Label, Select } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 type Member = { id: string; name: string };
@@ -19,7 +20,7 @@ export function SettleForm({
   currentUserId: string;
   defaults: { from: string; to: string; amount: string; currency: string; date: string };
 }) {
-  const [state, action, pending] = useActionState(recordAction, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(recordAction);
   const [date, setDate] = useState(defaults.date);
   useEffect(() => {
     const d = new Date();
@@ -29,7 +30,7 @@ export function SettleForm({
   const label = (m: Member) => (m.id === currentUserId ? `${m.name} (you)` : m.name);
 
   return (
-    <form action={action}>
+    <form action={action} onSubmit={submit}>
       <Card className="space-y-4">
         {/* Stacked on phones so a long name ("Alex (you)") is never cut off by the dropdown arrow (Brian, 2026-12-18). */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-2">
@@ -95,7 +96,7 @@ export function MarkPaidButton({
   // One-currency settle (Brian 12-18, 2b): the pair's debts in their own currencies, recorded together.
   parts?: { from: string; to: string; cents: number; currency: string }[];
 }) {
-  const [state, action, pending] = useActionState(recordAction, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(recordAction);
   const [date, setDate] = useState(payment.date);
   useEffect(() => {
     const d = new Date();
@@ -103,13 +104,14 @@ export function MarkPaidButton({
     setDate(`${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`);
   }, []);
   return (
-    <form action={action} className="inline-flex flex-col items-end gap-1">
+    <form action={action} onSubmit={submit} className="inline-flex flex-col items-end gap-1">
       <input type="hidden" name="from_user" value={payment.from} />
       <input type="hidden" name="to_user" value={payment.to} />
       <input type="hidden" name="amount" value={payment.amount} />
       <input type="hidden" name="currency" value={payment.currency} />
       <input type="hidden" name="paid_on" value={date} />
       <input type="hidden" name="note" value="" />
+      <input type="hidden" name="suggested" value="1" />
       {parts && <input type="hidden" name="parts" value={JSON.stringify(parts)} />}
       <input type="hidden" name="suggested" value="1" />
       <Button type="submit" variant="secondary" disabled={pending} aria-label={pending ? undefined : label} className="px-3 py-1.5 max-sm:min-h-10 max-sm:px-3.5">

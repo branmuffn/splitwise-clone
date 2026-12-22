@@ -1,8 +1,9 @@
 "use client";
 
-import { useActionState, useState } from "react";
+import { useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type StandIn = { id: string; name: string };
@@ -24,14 +25,14 @@ function WhichOne({ standins, value, onChange }: { standins: StandIn[]; value: s
 }
 
 export function JoinForm({ action, signedInAs, standins = [] }: { action: Action; signedInAs: string | null; standins?: StandIn[] }) {
-  const [state, formAction, pending] = useActionState(action, undefined);
-  const [emailState, emailAction, emailPending] = useActionState(action, undefined);
+  const { state, formAction, pending, submit } = useSafeAction(action);
+  const { state: emailState, formAction: emailAction, pending: emailPending, submit: emailSubmit } = useSafeAction(action);
   const [pick, setPick] = useState(""); // nobody picked until they tap their name
   const pickedName = standins.find((s) => s.id === pick)?.name;
   const cta = pending ? "Joining…" : pickedName ? `Join as ${pickedName}` : "Join the group";
   if (signedInAs !== null) {
     return (
-      <form action={formAction} className="mt-5 space-y-3">
+      <form action={formAction} onSubmit={submit} className="mt-5 space-y-3">
         {standins.length > 0 && <WhichOne standins={standins} value={pick} onChange={setPick} />}
         <p className="text-sm text-gray-600">You&apos;re signed in as <b>{signedInAs}</b>.</p>
         <FormMessage state={state} />
@@ -41,7 +42,7 @@ export function JoinForm({ action, signedInAs, standins = [] }: { action: Action
   }
   return (
     <>
-      <form action={formAction} className="mt-5 space-y-4">
+      <form action={formAction} onSubmit={submit} className="mt-5 space-y-4">
         {standins.length > 0 && <WhichOne standins={standins} value={pick} onChange={setPick} />}
         <div className={pickedName ? "hidden" : ""}>
           <Label htmlFor="name">Your name</Label>
@@ -55,7 +56,7 @@ export function JoinForm({ action, signedInAs, standins = [] }: { action: Action
         <summary className="cursor-pointer list-none text-center text-sm text-gray-600 [&::-webkit-details-marker]:hidden">
           Have an account with an email? <span className="font-semibold text-brand-600">Sign in</span>
         </summary>
-        <form action={emailAction} className="mt-3 space-y-3">
+        <form action={emailAction} onSubmit={emailSubmit} className="mt-3 space-y-3">
           {standins.length > 0 && (
             <div>
               <Label htmlFor="standin-email">Which one are you?</Label>

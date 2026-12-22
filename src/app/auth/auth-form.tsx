@@ -1,14 +1,14 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { signIn, signUp } from "./actions";
 import { DemoButton } from "./demo-button";
 import { Button, Card, FormMessage, Input, Label, Logo } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 
 export function AuthForm({ mode }: { mode: "login" | "signup" }) {
   const isSignup = mode === "signup";
-  const [state, action, pending] = useActionState(isSignup ? signUp : signIn, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(isSignup ? signUp : signIn);
 
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
@@ -21,7 +21,7 @@ export function AuthForm({ mode }: { mode: "login" | "signup" }) {
           <p className="mb-5 text-sm text-gray-500">
             {isSignup ? "Split bills with friends in seconds." : "Sign in to see your groups."}
           </p>
-          <form action={action} className="space-y-4">
+          <form action={action} onSubmit={submit} className="space-y-4">
             {isSignup && (
               <div>
                 <Label htmlFor="name">Your name</Label>

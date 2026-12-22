@@ -1,13 +1,13 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { startNameOnly } from "../auth/actions";
 import { Button, Card, Chevron, FormMessage, Input, Label, Logo } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 
 // "Start now": just a name. Creates a name-only account that lives in this browser (see startNameOnly).
 export function StartForm() {
-  const [state, action, pending] = useActionState(startNameOnly, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(startNameOnly);
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
@@ -16,7 +16,7 @@ export function StartForm() {
         </div>
         <Card>
           <h1 className="mb-4 text-xl font-semibold">What should friends call you?</h1>
-          <form action={action} className="space-y-4">
+          <form action={action} onSubmit={submit} className="space-y-4">
             <div>
               <Label htmlFor="name">Your name</Label>
               <Input id="name" name="name" autoComplete="given-name" maxLength={60} required autoFocus />

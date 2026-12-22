@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { addEmail, changePassword, updateProfile } from "./actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function ProfileForm({ name, currency }: { name: string; currency: string }) {
-  const [state, action, pending] = useActionState(updateProfile, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(updateProfile);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <div>
         <Label htmlFor="name">Display name</Label>
         <Input id="name" name="name" defaultValue={name} maxLength={60} autoComplete="nickname" required />
@@ -26,9 +26,9 @@ export function ProfileForm({ name, currency }: { name: string; currency: string
 }
 
 export function PasswordForm({ next = "" }: { next?: string }) {
-  const [state, action, pending] = useActionState(changePassword, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(changePassword);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <input type="hidden" name="next" value={next} />
       <div>
         <Label htmlFor="password">New password</Label>
@@ -46,9 +46,9 @@ export function PasswordForm({ next = "" }: { next?: string }) {
 
 // Name-only account -> email account (keeps every group and expense).
 export function AddEmailForm() {
-  const [state, action, pending] = useActionState(addEmail, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(addEmail);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <div>
         <Label htmlFor="add-email-input">Email</Label>
         <Input id="add-email-input" name="email" type="email" autoComplete="email" required />

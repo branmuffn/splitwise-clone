@@ -1,16 +1,16 @@
 "use client";
 
-import { useActionState } from "react";
 import { createGroup, joinGroup } from "./actions";
 import { Button, Card, FormMessage, Input, Label, Select } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function CreateGroupForm({ defaultCurrency }: { defaultCurrency: string }) {
-  const [state, action, pending] = useActionState(createGroup, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(createGroup);
   return (
     <Card>
       <h2 className="mb-3 font-semibold">Start a new group</h2>
-      <form action={action} className="space-y-3">
+      <form action={action} onSubmit={submit} className="space-y-3">
         <div>
           <Label htmlFor="group-name">Group name</Label>
           <Input id="group-name" name="name" placeholder="e.g. Beach trip" maxLength={80} required />
@@ -31,11 +31,11 @@ export function CreateGroupForm({ defaultCurrency }: { defaultCurrency: string }
 }
 
 export function JoinGroupForm() {
-  const [state, action, pending] = useActionState(joinGroup, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(joinGroup);
   return (
     <Card>
       <h2 className="mb-3 font-semibold">Join with a code</h2>
-      <form action={action} className="space-y-3">
+      <form action={action} onSubmit={submit} className="space-y-3">
         <div>
           <Label htmlFor="join-code">6-character code</Label>
           <Input

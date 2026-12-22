@@ -1,8 +1,8 @@
 "use client";
 
-import { useActionState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 export function GroupSettingsForm({
@@ -17,9 +17,9 @@ export function GroupSettingsForm({
   currency: string;
   simplify: boolean;
 }) {
-  const [state, action, pending] = useActionState(saveAction, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(saveAction);
   return (
-    <form action={action} className="space-y-4">
+    <form action={action} onSubmit={submit} className="space-y-4">
       <div>
         <Label htmlFor="name">Group name</Label>
         <Input id="name" name="name" defaultValue={name} maxLength={80} required />
@@ -55,9 +55,9 @@ export function AddStandInForm({
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   back?: "group";
 }) {
-  const [state, action, pending] = useActionState(addAction, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(addAction);
   return (
-    <form action={action} className="space-y-2" id="add-person">
+    <form action={action} onSubmit={submit} className="space-y-2" id="add-person">
       {back && <input type="hidden" name="back" value={back} />}
       <Label htmlFor="standin-name">{back ? "Add someone by name" : <>Add someone who isn&apos;t here yet</>}</Label>
       <div className="flex gap-2">

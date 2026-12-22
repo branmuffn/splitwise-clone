@@ -1,14 +1,14 @@
 "use client";
 
-import { useActionState } from "react";
 import { startDemo } from "./actions";
 import { Button, FormMessage } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 
 // "Try the demo": one click creates a private sample account and signs you in.
 export function DemoButton({ label = "✨ Try the demo (no sign-up)", caption = true }: { label?: string; caption?: boolean }) {
-  const [state, action, pending] = useActionState(startDemo, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(startDemo);
   return (
-    <form action={action} className="space-y-2">
+    <form action={action} onSubmit={submit} className="space-y-2">
       <Button type="submit" variant="secondary" disabled={pending} className="w-full border-brand-500 text-brand-700 hover:bg-brand-50">
         {pending ? "Setting up your demo…" : label}
       </Button>

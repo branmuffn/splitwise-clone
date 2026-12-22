@@ -1,15 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState } from "react";
 import { signIn } from "./actions";
 import { DemoButton } from "./demo-button";
 import { Button, ButtonLink, Card, FormMessage, Input, Label, Logo } from "@/components/ui";
+import { useSafeAction } from "@/components/use-safe-action";
 
 // Sign-in page (Brian picked N1, 2026-11-15): lead with "Start now" (just a name, no sign-up), then the demo.
 // Email sign-in sits behind one tap, and opens by itself when a sign-in attempt fails.
 export function LoginLanding() {
-  const [state, action, pending] = useActionState(signIn, undefined);
+  const { state, formAction: action, pending, submit } = useSafeAction(signIn);
   return (
     <main className="flex flex-1 items-center justify-center px-4 py-10">
       <div className="w-full max-w-sm">
@@ -27,7 +27,7 @@ export function LoginLanding() {
             Have an account with an email? <span className="font-semibold text-brand-600">Sign in</span>
             <span aria-hidden className="ml-1 inline-block text-gray-400 transition group-open:rotate-90">›</span>
           </summary>
-          <form action={action} className="space-y-4 border-t border-gray-100 px-5 pt-4 pb-5">
+          <form action={action} onSubmit={submit} className="space-y-4 border-t border-gray-100 px-5 pt-4 pb-5">
             <div>
               <Label htmlFor="email">Email</Label>
               <Input id="email" name="email" type="email" autoComplete="email" required />

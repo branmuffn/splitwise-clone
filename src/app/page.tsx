@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { OwedLines } from "@/components/owed-lines";
 import { PageShell } from "@/components/page-shell";
+import { SafeForm } from "@/components/safe-form";
 import { Avatar, Card, FormMessage } from "@/components/ui";
 import { computeBalances, netFor } from "@/lib/balances";
 import { convertMinor } from "@/lib/convert";
@@ -100,9 +101,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
           phone or after clearing your browser.{" "}
           <Link href="/profile#add-email" className="font-semibold text-brand-700 underline">Add email</Link>
           {" · "}
-          <form action={hideEmailTip} className="inline">
+          <SafeForm action={hideEmailTip} className="inline">
             <button type="submit" className="font-semibold text-brand-700 underline">Not now</button>
-          </form>
+          </SafeForm>
         </div>
       )}
 
