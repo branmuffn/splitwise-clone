@@ -25,7 +25,7 @@ export async function saveExpense(
   formData: FormData,
 ): Promise<ExpenseFormState> {
   const field = (k: string) => String(formData.get(k) ?? "").trim();
-  const r = await saveCore(groupId, expenseId, formData, { base: field("base") || null, clientId: field("client_id") || null });
+  const r = await saveCore(groupId, expenseId, formData, { base: field("base") || null, clientId: field("client_id") || null, again: field("again") === "1" });
   if ("error" in r) return { error: r.error };
   if ("later" in r) return { error: "Couldn't reach the database just now, so this may not be saved. Try again in a moment." };
   if ("gone" in r) return { error: "Someone deleted this expense, so there is nothing to change anymore." };
@@ -53,7 +53,7 @@ export async function replayExpense(
   const formData = new FormData();
   for (const [k, v] of entries) if (k !== "receipt") formData.append(k, v);
   const { clientId = null, userId } = typeof who === "object" && who ? who : {}; // a page from before 2026-12-22 sent true/false
-  const r = await saveCore(groupId, expenseId, formData, { base, clientId, userId });
+  const r = await saveCore(groupId, expenseId, formData, { base, clientId, userId, again: true });
   return "savedId" in r ? { ok: true, id: r.savedId } : r;
 }
 
@@ -61,7 +61,7 @@ async function saveCore(
   groupId: string,
   expenseId: string | null,
   formData: FormData,
-  opts: { base: string | null; clientId: string | null; userId?: string },
+  opts: { base: string | null; clientId: string | null; userId?: string; again: boolean },
 ): Promise<Exclude<SaveResult, { savedId: string }> | { savedId: string; receiptFailed: boolean }> {
   const receipt = formData.get("receipt");
   const file = receipt instanceof File && receipt.size > 0 ? receipt : null;

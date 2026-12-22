@@ -92,7 +92,7 @@ function Form({
   // shows it as "⏳ will send". Checked first, exactly as the server will (M8): what can't be sent isn't kept.
   // Returns what's wrong, or nothing when it's kept.
   const keepHere = (formData: FormData): string | null => {
-    const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "client_id" && !e[0].startsWith("$ACTION"));
+    const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "client_id" && e[0] !== "again" && !e[0].startsWith("$ACTION"));
     const fields = new Map(entries);
     const get = (k: string) => fields.get(k) ?? "";
     let amount = get("amount");
@@ -147,6 +147,7 @@ function Form({
     if (kept) return;
     const formData = new FormData(ev.currentTarget);
     if (!expenseId) {
+      if (newId.current) formData.set("again", "1"); // tried before: that one may have been stored after all (2026-12-23)
       newId.current ||= crypto.randomUUID();
       formData.set("client_id", newId.current);
     }
@@ -169,7 +170,7 @@ function Form({
   const pick = (mine: boolean) => {
     if (!clash || !lastSent) return;
     setPutOff(clash);
-    if (!mine) return router.push(`/groups/${offline.groupId}/expenses/${expenseId}`);
+    if (!mine) return router.push(expenseId ? `/groups/${offline.groupId}/expenses/${expenseId}` : `/groups/${offline.groupId}`);
     const { formData } = lastSent;
     formData.set("base", clash.updated_at); // on top of the version that was shown; a third change is asked about again
     setBase(clash.updated_at);
@@ -211,8 +212,8 @@ function Form({
     const local = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
     // eslint-disable-next-line react-hooks/set-state-in-effect -- needs the browser's timezone
     setToday(local);
-    if (!expenseId) setDate(local);
-  }, [expenseId]);
+    if (!expenseId && !queued) setDate(local); // one kept on the phone has its own date already (2026-12-23)
+  }, [expenseId, queued]);
 
   const itemized = splitType === "itemized";
   const itemizedResult = itemized

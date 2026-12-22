@@ -61,9 +61,10 @@ function phone() {
       return out.answer;
     },
     // A tap on a link inside the app: Next asks for the page's data. ahead: Next loading it before anyone taps.
-    tap(path: string, ahead = false) {
+    // from: the address of the page that asks (the same one: a refresh in the background).
+    tap(path: string, ahead = false, from = "") {
       const out: { answer?: Promise<Response> } = {}, headers = new Headers({ rsc: "1", ...(ahead ? { "next-router-prefetch": "1" } : {}) });
-      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "cors", headers }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: () => {} });
+      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "cors", headers, referrer: from && SITE + from }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: () => {} });
       return out.answer!;
     },
     async tell(data: unknown) { listeners.message?.({ data, waitUntil: (x: Promise<unknown>) => { later.push(x); } }); for (let i = 0; i < 8; i++) await tick(); },
@@ -225,4 +226,29 @@ test("loading ahead that gets no answer doesn't count as offline", async () => {
   p.site = never;
   p.tap("/groups/1", true); await p.wait(5000);
   const t = p.tap("/groups/1"); await p.wait(1000); assert.equal(await done(t), undefined);
+});
+
+// Second look, 2026-12-23: a refresh that is cut short makes Next load the whole page anew, and what was being typed is gone.
+test("a refresh of the page itself isn't cut short: not on a slow line, and not right after being offline", async () => {
+  for (const told of [false, true]) {
+    const p = phone();
+    p.site = html("new expense");
+    await p.tell({ type: "keep", url: "/groups/1/expenses/new?from=a%20b" });
+    if (told) await p.tell({ type: "down", down: true });
+    let answer!: (r: Response) => void;
+    p.site = () => new Promise((ok) => { answer = ok; });
+    const r = p.tap("/groups/1/expenses/new?from=a%20b&_rsc=x1", false, "/groups/1/expenses/new?from=a%20b");
+    await p.wait(9000); assert.equal(await done(r), undefined);
+    answer(new Response("data")); assert.equal(await (await done(r))!.text(), "data");
+  }
+});
+test("a refresh that never gets an answer is let go after 12 seconds; a tap to another page keeps its short limit", async () => {
+  const p = phone();
+  p.site = html("group");
+  await p.tell({ type: "keep", url: "/groups/1" });
+  await p.tell({ type: "keep", url: "/groups/2" });
+  p.site = never;
+  const r = p.tap("/groups/1?_rsc=a", false, "/groups/1"), t = p.tap("/groups/2?_rsc=b", false, "/groups/1");
+  await p.wait(4100); assert.equal((await done(t))?.type, "error"); assert.equal(await done(r), undefined);
+  await p.wait(8000); assert.equal((await done(r))?.type, "error");
 });

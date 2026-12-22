@@ -76,14 +76,24 @@ const mark = (isDead) => { if (!isDead) lastAnswer = Date.now(); deadUntil = isD
 
 // A tap on a link inside the app asks for the page's data, not the page. No answer in time: say it failed, and Next opens
 // the page itself, which gets the saved copy below. Without this the tap did nothing at all.
+// The page asking for its own address again is a refresh in the background: nobody waits for it, and a failed one makes Next
+// load the whole page anew, which wipes what is being typed (2026-12-23). So it gets 12 seconds, never the short limits.
+function isRefresh(req, u) {
+  if (!req.referrer) return false;
+  const from = new URL(req.referrer), to = new URL(u);
+  from.searchParams.delete("_rsc"); to.searchParams.delete("_rsc");
+  return from.pathname === to.pathname && String(from.searchParams) === String(to.searchParams);
+}
+
 async function data(req, u) {
   const early = req.headers.get("next-router-prefetch") !== null; // loading ahead: nobody is waiting for it
   const stop = new AbortController(); // a request left hanging would hold up the ones after it, once there is signal again
   let gaveUp = false;
   const asked = Date.now(); // slow is not dead: another answer since then means the connection works
   const answer = fetch(req, { signal: stop.signal }).then((r) => { mark(false); return r; }, () => { if (!early && !gaveUp) mark(true); return null; });
-  let got = await Promise.race([answer, after(dead() ? 600 : 4000)]);
-  if (got === undefined && !dead() && !(await kept(u))) got = await Promise.race([answer, after(8000)]);
+  const refresh = isRefresh(req, u);
+  let got = await Promise.race([answer, after(refresh ? 12000 : dead() ? 600 : 4000)]);
+  if (got === undefined && !refresh && !dead() && !(await kept(u))) got = await Promise.race([answer, after(8000)]);
   if (got === undefined) { gaveUp = true; stop.abort(); if (!early && lastAnswer < asked) mark(true); }
   return got || Response.error();
 }

@@ -104,3 +104,19 @@ test("a suggested payment that isn't owed anymore is refused", () => {
   assert.match(notOwedAnymore([t], [{ ...t, cents: 1500 }])!, /changed/);
   assert.match(notOwedAnymore([t, { ...t, currency: "EUR" }], [t])!, /changed/);
 });
+
+// Second look, 2026-12-23: the group page reads expenses by date, Friends by id. With a tie the two suggested other payments,
+// and tapping one then said it "isn't owed anymore".
+test("the suggested payments don't depend on the order the expenses come in", () => {
+  let seed = 7;
+  const rnd = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+  const ids = ["a", "b", "c", "d"];
+  for (let i = 0; i < 3000; i++) {
+    const list: ExpenseInput[] = Array.from({ length: 2 + rnd(4) }, () => {
+      const cents = 400 * (1 + rnd(5));
+      return { paid_by: ids[rnd(4)], amount_cents: cents, currency: "USD", splits: ids.map((user_id) => ({ user_id, share_cents: cents / 4 })) } as ExpenseInput;
+    });
+    const say = (l: ExpenseInput[]) => simplifiedTransfers(computeBalances(l, [])).map((t) => `${t.from}>${t.to}:${t.cents}`).sort().join();
+    assert.equal(say([...list].reverse()), say(list));
+  }
+});

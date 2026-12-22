@@ -25,6 +25,7 @@ async function onlyHere(wait: boolean, fn: () => Promise<void>) {
   if (!navigator.locks) return fn();
   await navigator.locks.request("st-queue", { ifAvailable: !wait }, async (lock) => { if (lock) await fn(); });
 }
+const tellWorker = (down: boolean) => { if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "down", down }); }; // so taps get the saved copy at once
 const send = (x: QueuedExpense, base = x.base) => replayExpense(x.groupId, x.expenseId, base, x.entries, { clientId: x.expenseId ? undefined : x.id, userId: x.userId });
 
 export function OfflineBar() {
@@ -41,6 +42,9 @@ export function OfflineBar() {
   const [refreshing, startRefresh] = useTransition();
   const downRef = useRef(false), flushing = useRef(false), backTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const asked = useRef(false), typed = useRef(false);
+  // Something was typed in a form that saves. A refresh doesn't help there, and one that fails loads the whole page anew and
+  // wipes the form, so none is started (2026-12-23). Search boxes (method="get") don't count.
+  const writing = useRef(false);
   const later = useRef(new Map<string, number>()); // clashes put off with a tap outside: asked again after 10 min
 
   const setSlow = useCallback((v: boolean) => {
@@ -50,7 +54,7 @@ export function OfflineBar() {
   const setDown = useCallback((v: boolean) => {
     (window as unknown as { __stOffline?: boolean }).__stOffline = v;
     window.dispatchEvent(new Event(OFFLINE_EVENT));
-    if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "down", down: v }); // so taps get the saved copy at once
+    tellWorker(v);
     downRef.current = v;
     setDownState(v);
   }, []);
@@ -102,11 +106,13 @@ export function OfflineBar() {
     } finally {
       flushing.current = false;
     }
-    if (n) { setSent(n); showBack(); router.refresh(); }
+    if (n) { setSent(n); showBack(); if (!writing.current) router.refresh(); }
   }, [router, settle, lost, showBack]);
 
   // The site answered. A kept copy stays marked (strip up) until its fresh data is on the page.
   const reached = useCallback((fresh = false) => {
+    tellWorker(false); // first: it must not cut the refresh below short as if there were still no connection (2026-12-23)
+    if (hasKeptCopy() && writing.current) nowFresh();
     if (hasKeptCopy()) {
       if (!asked.current) { asked.current = true; startRefresh(() => router.refresh()); }
       if (keptSince() !== null) return;
@@ -114,7 +120,7 @@ export function OfflineBar() {
     if (downRef.current) {
       showBack();
       // Live updates don't repeat what was missed while offline, so get the page again (unless that just happened).
-      if (!fresh) router.refresh();
+      if (!fresh && !writing.current) router.refresh();
     }
     setDown(false);
     flush();
@@ -143,7 +149,11 @@ export function OfflineBar() {
     sync();
     const kept = keptSince();
     setSavedAt(kept ?? Date.now()); // a kept copy: when it was kept. Otherwise this page just came from the site
-    const off = () => { setSlow(false); setDown(true); }, typing = () => { typed.current = true; };
+    const off = () => { setSlow(false); setDown(true); }, typing = (e: Event) => {
+      typed.current = true;
+      const form = (e.target as Element | null)?.closest?.("form");
+      if (form && form.getAttribute("method") !== "get") writing.current = true;
+    };
     window.addEventListener("offline", off);
     window.addEventListener("online", probe);
     window.addEventListener("input", typing);

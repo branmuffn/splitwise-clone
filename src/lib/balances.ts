@@ -46,8 +46,11 @@ export function netFor(b: Balances, userId: string): { currency: string; cents: 
 export function simplifiedTransfers(b: Balances): Transfer[] {
   const out: Transfer[] = [];
   for (const [currency, inner] of [...b].sort(([a], [z]) => a.localeCompare(z))) {
-    const debtors = [...inner].filter(([, c]) => c < 0).map(([id, c]) => ({ id, left: -c }));
-    const creditors = [...inner].filter(([, c]) => c > 0).map(([id, c]) => ({ id, left: c }));
+    // By person, not in the order the expenses were read: the group page and Friends read them differently, and a tie would
+    // then suggest different payments in each (2026-12-23).
+    const people = [...inner].sort(([a], [z]) => (a < z ? -1 : 1));
+    const debtors = people.filter(([, c]) => c < 0).map(([id, c]) => ({ id, left: -c }));
+    const creditors = people.filter(([, c]) => c > 0).map(([id, c]) => ({ id, left: c }));
 
     for (const d of debtors) {
       const match = creditors.find((c) => c.left === d.left && c.left > 0);

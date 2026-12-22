@@ -58,12 +58,15 @@ const formerNames = async (db: Db, groupId: string, ids: string[]) => (await for
 export async function saveExpenseCore(
   db: Db,
   // base: the updated_at the edit started from. clientId: the phone's own id for a new expense, so the same one sent twice
-  // is stored once. userId: who added it offline (only their own session may send it).
-  opts: { groupId: string; expenseId: string | null; base: string | null; clientId: string | null; userId?: string },
+  // is stored once. userId: who added it offline (only their own session may send it). again: a new expense that was sent
+  // before, so it may be stored already.
+  opts: { groupId: string; expenseId: string | null; base: string | null; clientId: string | null; userId?: string; again?: boolean },
   fields: Map<string, string>,
   now = new Date(),
 ): Promise<SaveResult> {
-  const { groupId, expenseId } = opts;
+  const { groupId } = opts;
+  const clientId = opts.clientId && UUID.test(opts.clientId) ? opts.clientId : null;
+  let { expenseId, base } = opts;
   const get = (k: string) => fields.get(k) ?? "";
   const { data: claims } = await db.auth.getClaims();
   const me = claims?.claims?.sub;
@@ -79,6 +82,19 @@ export async function saveExpenseCore(
   const clash = (e: StoredExpense): SaveResult => ({
     conflict: { ...version(e), ...(input.ok ? { diff: versionDiff(e, input.expense, me, (id) => names.get(id) || undefined) } : {}) },
   });
+  // Sent before and stored, but the answer was an error: what comes now may be a correction (30 changed to 35). The database
+  // would keep the first one and say "saved", so treat it as an edit of that one (2026-12-23). Nobody touched it since: the
+  // correction goes on top. Someone did: both versions come back.
+  let resent = false;
+  if (!expenseId && opts.again && clientId) {
+    const { data: first, error } = await db.from("expenses").select("id, created_at, updated_at").eq("client_id", clientId).eq("group_id", groupId).maybeSingle();
+    if (error && isTemporary(error)) return { later: true };
+    if (first) {
+      resent = true;
+      expenseId = first.id;
+      if (!base && first.updated_at === first.created_at) base = first.updated_at;
+    }
+  }
   let stored: StoredExpense | null = null;
   if (expenseId) {
     const r = await readStored(db, groupId, expenseId);
@@ -86,11 +102,10 @@ export async function saveExpenseCore(
     if (!r.stored) return { gone: true };
     stored = r.stored;
     // H9 (Brian's rule: never overwrite silently). No version means a page from before this check existed.
-    if (!opts.base) return { error: "This page is from before an update. Reload it, then make your change again." };
-    if (new Date(stored.updated_at).getTime() !== new Date(opts.base).getTime()) {
-      if (input.ok && already(stored, input.expense)) return { savedId: expenseId };
-      return clash(stored);
-    }
+    if (!base && !resent) return { error: "This page is from before an update. Reload it, then make your change again." };
+    const changed = !base || new Date(stored.updated_at).getTime() !== new Date(base).getTime();
+    if ((changed || resent) && input.ok && already(stored, input.expense)) return { savedId: expenseId };
+    if (changed) return clash(stored);
 
     // H2: someone in it left. Their share (or what they paid) stays; only the parts that aren't money can change.
     const left = [...new Set([stored.paid_by, ...stored.splits.map((s) => s.user_id)])].filter((id) => !memberIds.includes(id));
@@ -116,7 +131,7 @@ export async function saveExpenseCore(
   };
   let { data: savedId, error } = await db.rpc("save_expense", {
     ...args,
-    p_client_id: opts.clientId && UUID.test(opts.clientId) ? opts.clientId : null,
+    p_client_id: clientId,
     p_base: stored?.updated_at ?? null,
   });
   // The database without migration 20261222100000 doesn't know the last two yet.

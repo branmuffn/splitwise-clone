@@ -55,8 +55,8 @@ const fields = (o: Record<string, string> = {}) => new Map(Object.entries({
   description: "Dinner", amount: "50.00", currency: "USD", paid_by: A, category: "general", notes: "", expense_date: "2026-12-20", split_type: "equal", repeat_interval: "none",
   [`include_${A}`]: "on", [`include_${B}`]: "on", ...o,
 }));
-const save = (f: Fake & { db: Db }, o: Record<string, string> = {}, opts: { base?: string | null; clientId?: string | null; userId?: string; isNew?: boolean } = {}) =>
-  saveExpenseCore(f.db, { groupId: G, expenseId: opts.isNew ? null : E, base: opts.base === undefined ? BASE : opts.base, clientId: opts.clientId ?? null, userId: opts.userId }, fields(o), new Date("2026-12-21T12:00:00Z"));
+const save = (f: Fake & { db: Db }, o: Record<string, string> = {}, opts: { base?: string | null; clientId?: string | null; userId?: string; isNew?: boolean; again?: boolean } = {}) =>
+  saveExpenseCore(f.db, { groupId: G, expenseId: opts.isNew ? null : E, base: opts.base === undefined ? BASE : opts.base, clientId: opts.clientId ?? null, userId: opts.userId, again: opts.again }, fields(o), new Date("2026-12-21T12:00:00Z"));
 const saves = (f: Fake) => f.calls.filter((c) => c.fn === "save_expense");
 
 // H9
@@ -125,6 +125,30 @@ test("a new expense carries the phone's id; an older database still gets it with
   const odd = fake();
   await save(odd, {}, { isNew: true, base: null, clientId: "not-an-id" });
   assert.equal(saves(odd)[0].args.p_client_id, null);
+});
+
+// Second look, 2026-12-23: stored, but the answer was an error, so the amount is corrected and sent with the same id.
+test("a correction of a new expense that was stored after all is saved, never dropped", async () => {
+  const o = { isNew: true, again: true, base: null, clientId: "11111111-1111-4111-8111-111111111111" };
+  const f = fake({ expense: row({ created_at: BASE }) });
+  assert.deepEqual(await save(f, { amount: "55.00" }, o), { savedId: E });
+  assert.deepEqual([saves(f)[0].args.p_expense_id, saves(f)[0].args.p_amount_cents, saves(f)[0].args.p_base], [E, 5500, BASE]);
+  const same = fake({ expense: row({ created_at: BASE }) });
+  assert.deepEqual(await save(same, {}, o), { savedId: E });
+  assert.equal(saves(same).length, 0);
+  const missing = fake({ expense: null });
+  assert.deepEqual(await save(missing, {}, o), { savedId: "new-id" });
+  assert.equal(saves(missing)[0].args.p_client_id, o.clientId);
+  assert.ok("later" in (await save(fake({ fail: { table: "expenses", code: "57014" } }), {}, o)));
+});
+test("and if someone changed it meanwhile, both versions come back; 'Keep mine' then goes on top", async () => {
+  const o = { isNew: true, again: true, base: null, clientId: "11111111-1111-4111-8111-111111111111" };
+  const theirs = () => fake({ expense: row({ created_at: BASE, updated_at: NEWER, amount_cents: 8000 }) });
+  const f = theirs(), r = await save(f, { amount: "55.00" }, o);
+  assert.ok("conflict" in r && r.conflict.amount_cents === 8000 && saves(f).length === 0);
+  const g = theirs();
+  assert.deepEqual(await save(g, { amount: "55.00" }, { ...o, base: NEWER }), { savedId: E });
+  assert.equal(saves(g)[0].args.p_base, NEWER);
 });
 
 // H2
