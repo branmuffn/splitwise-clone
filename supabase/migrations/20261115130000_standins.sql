@@ -1,3 +1,6 @@
+-- DON'T RUN THIS AGAIN (2026-12-22): its clean-up function could delete the history of people who left a group.
+-- 20261222100000_review_fixes.sql replaced it; if you do run this file, run that one right after it.
+--
 -- Stand-ins (Brian, 2026-11-15): add people by name before they join. Anyone in the group can add one; they show up
 -- everywhere a member does (paid by, splits, balances, settle up). When the real person joins from the invite link and
 -- picks their name, claim_standin moves every expense, share, payment and comment to them and removes the stand-in.

@@ -68,7 +68,10 @@ alter table public.expenses
   add column if not exists repeat_interval text not null default 'none',
   add column if not exists repeat_anchor date,
   add column if not exists repeat_count integer not null default 0,
-  add column if not exists recurring_source_id uuid references public.expenses (id) on delete set null;
+  add column if not exists recurring_source_id uuid references public.expenses (id) on delete set null,
+  -- The id the phone gave an expense before sending it, so the same one sent twice is stored once (2026-12-22).
+  add column if not exists client_id uuid;
+create unique index if not exists expenses_client_id_idx on public.expenses (client_id);
 alter table public.expenses drop constraint if exists expenses_split_type_check;
 alter table public.expenses add constraint expenses_split_type_check
   check (split_type in ('equal', 'exact', 'percent', 'shares', 'itemized'));
@@ -411,6 +414,12 @@ begin
   end if;
 
   perform set_config('splitwise.quiet', 'on', true);
+  -- Where you and the stand-in are both on an expense, two shares become one. "Equally" (or %, shares, items) would then
+  -- mean something else the next time it is edited, so it becomes "By amount" with the real amounts (2026-12-22).
+  update public.expenses e set split_type = 'exact', split_details = null
+    where e.group_id = gid
+      and exists (select 1 from public.expense_splits d where d.expense_id = e.id and d.user_id = sid)
+      and exists (select 1 from public.expense_splits s where s.expense_id = e.id and s.user_id = me);
   -- Shares: where you and the stand-in are both on an expense, add theirs to yours; hand over the rest.
   update public.expense_splits s set share_cents = s.share_cents + d.share_cents
     from public.expense_splits d
@@ -484,6 +493,65 @@ begin
 end;
 $$;
 
+-- Someone is leaving: repeating expenses they paid for or share stop, so nobody is charged after they left (2026-12-22).
+-- Each one gets an activity entry that says why (left_user). Only leave_group and remove_member call this.
+create or replace function public.stop_repeats_of(gid uuid, uid uuid)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  e record;
+begin
+  for e in
+    select x.id, x.description, x.amount_cents, x.currency from public.expenses x
+    where x.group_id = gid and x.repeat_interval <> 'none'
+      and (x.paid_by = uid or exists (select 1 from public.expense_splits s where s.expense_id = x.id and s.user_id = uid))
+    for update
+  loop
+    perform set_config('splitwise.quiet', 'on', true);
+    update public.expenses set repeat_interval = 'none', repeat_anchor = null, updated_at = now() where id = e.id;
+    perform set_config('splitwise.quiet', 'off', true);
+    insert into public.activity (group_id, actor_id, kind, details)
+    values (gid, auth.uid(), 'expense_updated', jsonb_build_object(
+      'expense_id', e.id, 'description', e.description, 'amount_cents', e.amount_cents, 'currency', e.currency,
+      'recurring', false, 'left_user', uid));
+  end loop;
+end;
+$$;
+
+-- "Stop repeating": any member may, even when the payer has left the group (the row rules on expenses would refuse that).
+create or replace function public.stop_repeating(eid uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.expenses set repeat_interval = 'none', repeat_anchor = null, updated_at = now()
+  where id = eid and public.is_group_member(group_id);
+  return found;
+end;
+$$;
+
+-- Names of people who left but are still on the group's expenses. Members only (profiles are hidden once you share no
+-- group), so the app can say who left instead of "Former member".
+create or replace function public.former_members(gid uuid)
+returns table (id uuid, name text)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select p.id, p.display_name
+  from public.profiles p
+  where public.is_group_member(gid)
+    and not public.is_user_in_group(gid, p.id)
+    and (exists (select 1 from public.expenses e where e.group_id = gid and e.paid_by = p.id)
+      or exists (select 1 from public.expense_splits s where s.group_id = gid and s.user_id = p.id));
+$$;
+
 -- Leave a group. You must be settled up first. The last member out deletes the group.
 create or replace function public.leave_group(gid uuid)
 returns void
@@ -499,6 +567,7 @@ begin
     raise exception 'Settle up your balance before leaving the group';
   end if;
 
+  perform public.stop_repeats_of(gid, auth.uid());
   delete from public.group_members where group_id = gid and user_id = auth.uid();
   if not exists (select 1 from public.group_members where group_id = gid) then
     delete from public.groups where id = gid;
@@ -527,7 +596,13 @@ begin
     raise exception 'That member must be settled up before they can be removed';
   end if;
 
+  perform public.stop_repeats_of(gid, uid);
   delete from public.group_members where group_id = gid and user_id = uid;
+  -- They know the old invite link, so the group gets a new code (2026-12-22). Not for a name nobody joined with: that
+  -- would only break the link the others are about to use.
+  if not exists (select 1 from public.profiles p where p.id = uid and p.standin_group is not null) then
+    update public.groups set join_code = public.new_join_code() where id = gid;
+  end if;
 end;
 $$;
 
@@ -536,7 +611,10 @@ $$;
 -- SECURITY INVOKER, so row level security still applies to every write.
 -- ============================================================
 
+-- 2026-12-22: p_client_id (the same new expense sent twice is stored once) and p_base (the updated_at an edit started from:
+-- if someone saved since, nothing is written and the error code is ST409). Both are optional, so older app versions work.
 drop function if exists public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb);
+drop function if exists public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text);
 create or replace function public.save_expense(
   p_expense_id   uuid,
   p_group_id     uuid,
@@ -550,7 +628,9 @@ create or replace function public.save_expense(
   p_split_type   text,
   p_splits       jsonb,
   p_split_details   jsonb default null,
-  p_repeat_interval text default 'none'
+  p_repeat_interval text default 'none',
+  p_client_id       uuid default null,
+  p_base            timestamptz default null
 )
 returns uuid
 language plpgsql
@@ -577,14 +657,24 @@ begin
   if eid is null then
     insert into public.expenses
       (group_id, description, amount_cents, currency, paid_by, category, notes, expense_date, split_type,
-       split_details, repeat_interval, repeat_anchor, repeat_count)
+       split_details, repeat_interval, repeat_anchor, repeat_count, client_id)
     values
       (p_group_id, trim(p_description), p_amount_cents, p_currency, p_paid_by,
        coalesce(p_category, 'general'), nullif(trim(p_notes), ''),
        coalesce(p_expense_date, current_date), p_split_type,
        p_split_details, coalesce(p_repeat_interval, 'none'),
-       case when coalesce(p_repeat_interval, 'none') <> 'none' then coalesce(p_expense_date, current_date) end, 0)
+       case when coalesce(p_repeat_interval, 'none') <> 'none' then coalesce(p_expense_date, current_date) end, 0,
+       p_client_id)
+    on conflict (client_id) do nothing
     returning id into eid;
+    if eid is null then
+      -- Sent before and saved then (the answer got lost, or two open windows sent it): give back that one.
+      select id into eid from public.expenses where client_id = p_client_id;
+      if eid is null then
+        raise exception 'This expense was already saved';
+      end if;
+      return eid;
+    end if;
   else
     -- repeat_count is reset by the reset_repeat_count trigger when the schedule or date changes.
     update public.expenses set
@@ -605,8 +695,11 @@ begin
         else repeat_anchor end,
       repeat_interval = coalesce(p_repeat_interval, 'none'),
       updated_at   = now()
-    where id = eid and group_id = p_group_id;
+    where id = eid and group_id = p_group_id and (p_base is null or updated_at = p_base);
     if not found then
+      if p_base is not null and exists (select 1 from public.expenses where id = eid and group_id = p_group_id) then
+        raise exception 'Someone changed this expense since you opened it' using errcode = 'ST409';
+      end if;
       raise exception 'Expense not found';
     end if;
     delete from public.expense_splits where expense_id = eid;
@@ -623,16 +716,35 @@ $$;
 -- Restart the recurring counter when the schedule or date changes. This lives in a trigger, not in
 -- save_expense, so signed-in users never need UPDATE on repeat_count (see the column grants below).
 -- BEFORE triggers can change NEW without the caller holding UPDATE on those columns.
+-- 2026-12-22: an expense that already made copies goes on from today instead of filling in the past a second time. The
+-- dates still count from its own date (Jan 31 -> Feb 28 -> Mar 31), so the counter just skips the ones up to today.
+-- Stopping keeps the counter: above 0 it remembers that copies were made, even if they were deleted since.
 create or replace function public.reset_repeat_count()
 returns trigger
 language plpgsql
 set search_path = ''
 as $$
+declare
+  step interval;
 begin
   if new.repeat_interval is distinct from old.repeat_interval
      or new.expense_date is distinct from old.expense_date then
+    if new.repeat_interval = 'none' then
+      new.repeat_anchor := null;
+      return new;
+    end if;
+    new.repeat_anchor := new.expense_date;
     new.repeat_count := 0;
-    new.repeat_anchor := case when new.repeat_interval = 'none' then null else new.expense_date end;
+    if old.repeat_count > 0 or exists (select 1 from public.expenses c where c.recurring_source_id = new.id) then
+      step := case new.repeat_interval
+        when 'weekly' then interval '1 week'
+        when 'biweekly' then interval '2 weeks'
+        when 'monthly' then interval '1 month'
+        else interval '1 year' end;
+      while (new.repeat_anchor + step * (new.repeat_count + 1))::date <= current_date loop
+        new.repeat_count := new.repeat_count + 1;
+      end loop;
+    end if;
   end if;
   return new;
 end;
@@ -668,6 +780,9 @@ begin
     where group_id = gid and repeat_interval <> 'none' and repeat_anchor is not null
     for update
   loop
+    -- The payer or someone in the split left the group: no more copies (they could never be paid back). 2026-12-22.
+    continue when not public.is_user_in_group(gid, t.paid_by)
+      or exists (select 1 from public.expense_splits s where s.expense_id = t.id and not public.is_user_in_group(gid, s.user_id));
     step := case t.repeat_interval
       when 'weekly' then interval '1 week'
       when 'biweekly' then interval '2 weeks'
@@ -813,8 +928,11 @@ revoke execute on function public.join_group(text)                     from publ
 revoke execute on function public.regenerate_join_code(uuid)           from public, anon;
 revoke execute on function public.leave_group(uuid)                    from public, anon;
 revoke execute on function public.remove_member(uuid, uuid)            from public, anon;
-revoke execute on function public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text) from public, anon;
+revoke execute on function public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text, uuid, timestamptz) from public, anon;
 revoke execute on function public.materialize_recurring(uuid)          from public, anon;
+revoke execute on function public.stop_repeating(uuid)                 from public, anon;
+revoke execute on function public.former_members(uuid)                 from public, anon;
+revoke execute on function public.stop_repeats_of(uuid, uuid)          from public, anon, authenticated;
 revoke execute on function public.log_activity()                       from public, anon, authenticated;
 revoke execute on function public.reset_repeat_count()                 from public, anon, authenticated;
 grant  execute on function public.is_group_member(uuid)                to authenticated;
@@ -826,8 +944,10 @@ grant  execute on function public.join_group(text)                     to authen
 grant  execute on function public.regenerate_join_code(uuid)           to authenticated;
 grant  execute on function public.leave_group(uuid)                    to authenticated;
 grant  execute on function public.remove_member(uuid, uuid)            to authenticated;
-grant  execute on function public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text) to authenticated;
+grant  execute on function public.save_expense(uuid, uuid, text, integer, text, uuid, text, text, date, text, jsonb, jsonb, text, uuid, timestamptz) to authenticated;
 grant  execute on function public.materialize_recurring(uuid)          to authenticated;
+grant  execute on function public.stop_repeating(uuid)                 to authenticated;
+grant  execute on function public.former_members(uuid)                 to authenticated;
 
 -- ============================================================
 -- Row level security
@@ -978,7 +1098,7 @@ create policy "expense_comments_delete" on public.expense_comments
 -- A new column is NOT editable by signed-in users until you add it to a grant below.
 -- Not granted on purpose:
 --   groups:   id, join_code (only via regenerate_join_code), created_by, created_at
---   expenses: id, group_id, created_by, created_at, repeat_count, recurring_source_id
+--   expenses: id, group_id, created_by, created_at, repeat_count, recurring_source_id, client_id
 --   profiles: id, email, created_at
 -- Also in supabase/migrations/20261112100000_column_update_grants.sql.
 -- ============================================================

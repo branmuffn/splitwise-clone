@@ -1,3 +1,6 @@
+-- DON'T RUN THIS AGAIN (2026-12-22): its clean-up function could delete the history of people who left a group.
+-- 20261222100000_review_fixes.sql replaced it; if you do run this file, run that one right after it.
+--
 -- Name-only accounts, part 2 (2026-11-15): invite links, adding an email later, and test-account cleanup.
 -- Part 1 (handle_new_user with '' email and the 'Friend' fallback) is in schema.sql.
 --

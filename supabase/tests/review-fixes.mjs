@@ -1,0 +1,401 @@
+// The database bugs found in the 2026-12-21 review, each as a story with real rows (supabase/migrations/20261222100000).
+//
+//   npm install --no-save @electric-sql/pglite      # once; does not change package.json
+//   node supabase/tests/review-fixes.mjs            # schema.sql + every migration + the newest one again
+//   node supabase/tests/review-fixes.mjs a.sql b.sql  # these files instead, in this order
+//
+// Exits 0 only if every check passes. Nothing is saved and no Supabase project is touched.
+import path from "node:path";
+import { readFileSync } from "node:fs";
+import { apply, defaultFiles, here, newDb } from "./db.mjs";
+
+const own = process.argv.slice(2).map((f) => path.resolve(f));
+const files = own.length ? own : [...defaultFiles(), defaultFiles().at(-1)]; // twice: it must be safe to run again
+const db = await newDb();
+for (const f of files) await apply(db, f);
+
+let failed = 0, passed = 0;
+const check = (name, ok, extra = "") => {
+  if (ok) passed++; else failed++;
+  console.log(`${ok ? "PASS" : "FAIL"}  ${name}${ok ? "" : ` (${typeof extra === "string" ? extra : JSON.stringify(extra)})`}`);
+};
+const story = async (name, fn) => {
+  await db.exec("reset role; select set_config('request.jwt.claims', '', false);");
+  try { await fn(); } catch (e) { check(name, false, `stopped: ${e.message}`); }
+  await db.exec("reset role;");
+};
+const rows = async (sql, params = []) => (await db.query(sql, params)).rows;
+const one = async (sql, params = []) => Object.values((await rows(sql, params))[0] ?? {})[0];
+// Run as the database owner (the SQL Editor, the nightly job) or as a signed-in person (row level security applies).
+const admin = async (sql, params) => { await db.exec("reset role;"); return rows(sql, params); };
+const as = async (uid, sql, params) => {
+  await db.exec(`reset role; select set_config('request.jwt.claims', '{"sub":"${uid}","role":"authenticated"}', false); set role authenticated;`);
+  try { return await rows(sql, params); } finally { await db.exec("reset role; select set_config('request.jwt.claims', '', false);"); }
+};
+const fails = async (p) => { try { await p; return ""; } catch (e) { return e.message; } };
+
+let n = 0;
+// kind: "email" | "anon"; age in days
+const person = async (name, { email = "", age = 0 } = {}) => {
+  const id = `00000000-0000-4000-9000-${String(++n).padStart(12, "0")}`;
+  await admin(
+    "insert into auth.users (id, email, is_anonymous, raw_user_meta_data, created_at) values ($1, $2, $3, $4, now() - $5 * interval '1 day')",
+    [id, email || null, !email, { display_name: name }, age],
+  );
+  return id;
+};
+const real = (name, age = 90) => person(name, { email: `${name.toLowerCase()}-${n}@mail.test`, age });
+const demo = (name, age = 40) => person(name, { email: `demo-${name.toLowerCase()}-${n}@example.com`, age });
+const nameOnly = (name, age = 90) => person(name, { age });
+const group = async (owner, ...others) => {
+  const gid = Object.values((await as(owner, "select public.create_group('Trip', 'USD')"))[0])[0];
+  for (const o of others) await as(o, "select public.join_group($1)", [(await admin("select join_code from public.groups where id = $1", [gid]))[0].join_code]);
+  return gid;
+};
+const standin = async (gid, by, name, age = 2) => {
+  const id = await nameOnly(name, 0);
+  await as(by, "select public.add_standin($1, $2)", [gid, id]);
+  await admin("update auth.users set created_at = now() - $2 * interval '1 day' where id = $1", [id, age]);
+  return id;
+};
+const day = (ago) => new Date(Date.now() - ago * 864e5).toISOString().slice(0, 10);
+const save = async (by, gid, paidBy, shares, o = {}) => Object.values((await as(by,
+  `select public.save_expense(p_expense_id => $1, p_group_id => $2, p_description => $3, p_amount_cents => $4, p_currency => 'USD',
+     p_paid_by => $5, p_category => 'general', p_notes => null, p_expense_date => $6, p_split_type => $7, p_splits => $8,
+     p_split_details => $9, p_repeat_interval => $10)`,
+  [o.id ?? null, gid, o.description ?? "Dinner", Object.values(shares).reduce((a, b) => a + b, 0), paidBy, o.date ?? day(3), o.type ?? "equal",
+    JSON.stringify(Object.entries(shares).map(([user_id, share_cents]) => ({ user_id, share_cents }))), o.details ? JSON.stringify(o.details) : null, o.repeat ?? "none"]))[0])[0];
+const pay = (by, gid, from, to, cents) => as(by,
+  "insert into public.payments (group_id, from_user, to_user, amount_cents, currency) values ($1, $2, $3, $4, 'USD')", [gid, from, to, cents]);
+const nightly = () => admin("select public.cleanup_old_demo_accounts() as n").then((r) => r[0].n);
+const exists = async (table, id) => (await admin(`select 1 from ${table} where id = $1`, [id])).length === 1;
+// Every group's balances and totals, to prove a run changed nothing that is still there.
+const books = async () => Object.fromEntries((await admin(`
+  select g.id, jsonb_build_object(
+    'spent', (select coalesce(sum(amount_cents), 0) from public.expenses e where e.group_id = g.id),
+    'shares', (select coalesce(jsonb_object_agg(user_id, c), '{}') from (select user_id, sum(share_cents) c from public.expense_splits s where s.group_id = g.id group by 1) x),
+    'paid', (select coalesce(jsonb_object_agg(paid_by, c), '{}') from (select paid_by, sum(amount_cents) c from public.expenses s where s.group_id = g.id group by 1) x),
+    'payments', (select coalesce(jsonb_agg(jsonb_build_array(from_user, to_user, amount_cents) order by id), '[]') from public.payments p where p.group_id = g.id)
+  ) as b from public.groups g`)).map((r) => [r.id, JSON.stringify(r.b)]));
+const unchanged = (before, after) => Object.keys(after).filter((g) => before[g] !== after[g]);
+const lopsided = () => admin("select e.id from public.expenses e where e.amount_cents <> (select coalesce(sum(share_cents), 0) from public.expense_splits s where s.expense_id = e.id)");
+
+// ---------------------------------------------------------------- H1: the nightly clean-up
+
+await story("H1 stand-in with a settled share", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const sam = await standin(g, a, "Sam");
+  await save(a, g, a, { [a]: 3000, [b]: 3000, [sam]: 3000 });
+  await pay(a, g, sam, a, 3000);
+  await as(a, "select public.remove_member($1, $2)", [g, sam]);
+  const before = await books();
+  await nightly();
+  check("H1: a removed stand-in's share and payment stay (every expense still adds up)", (await lopsided()).length === 0, await lopsided());
+  check("H1: balances are the same after the nightly run", unchanged(before, await books()).length === 0);
+  const unused = await standin(g, a, "Typo");
+  await as(a, "select public.remove_member($1, $2)", [g, unused]);
+  await nightly();
+  check("H1: a removed stand-in nobody logged anything for is still cleaned up", !(await exists("auth.users", unused)));
+});
+
+await story("H1 name-only person who settled and left", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await nameOnly("Cal")];
+  const g = await group(a, b, c);
+  await save(a, g, a, { [a]: 2000, [b]: 2000, [c]: 2000 });
+  await save(c, g, c, { [a]: 3000, [b]: 3000, [c]: 3000 });
+  await pay(b, g, b, c, 4000);
+  await as(c, "select public.leave_group($1)", [g]);
+  const before = await books();
+  await nightly();
+  check("H1: a name-only person who left keeps their expense and payment in the group", unchanged(before, await books()).length === 0 && (await exists("auth.users", c)));
+});
+
+await story("H1 group creator who left", async () => {
+  const [c, a] = [await nameOnly("Cleo"), await real("Ann")];
+  const g = await group(c, a);
+  await as(c, "select public.leave_group($1)", [g]);
+  await nightly();
+  check("H1: a group stays when the name-only person who made it has left", await exists("public.groups", g));
+});
+
+await story("H1 only a comment", async () => {
+  const [a, c] = [await real("Ann"), await nameOnly("Cory")];
+  const g = await group(a, c);
+  const e = await save(a, g, a, { [a]: 500 });
+  await as(c, "insert into public.expense_comments (expense_id, group_id, body) values ($1, $2, 'Hi')", [e, g]);
+  await as(c, "select public.leave_group($1)", [g]);
+  await nightly();
+  check("H1: someone whose only trace is a comment is kept", await exists("auth.users", c));
+});
+
+await story("H1 what is still removed", async () => {
+  const [idle, fresh, idleDemo, youngDemo] = [await nameOnly("Idle", 31), await nameOnly("New", 29), await demo("Idle", 31), await demo("Young", 29)];
+  await nightly();
+  check("H1: a name-only account with no history in no group goes after 30 days, not before", !(await exists("auth.users", idle)) && (await exists("auth.users", fresh)));
+  check("H1: demo accounts keep their 30 days", !(await exists("auth.users", idleDemo)) && (await exists("auth.users", youngDemo)));
+});
+
+await story("H1 demo-only group", async () => {
+  const [alex, sam] = [await demo("Alex", 5), await demo("friend-sam", 5)];
+  const g = await group(alex, sam);
+  const riley = await standin(g, alex, "Riley");
+  const typo = await standin(g, alex, "Typo");
+  await as(alex, "select public.remove_member($1, $2)", [g, typo]);
+  await nightly(); // Typo goes now; the group's history still mentions them, which must not keep it forever
+  check("H1: a young demo group stays", (await exists("public.groups", g)) && !(await exists("auth.users", typo)));
+  await admin("update auth.users set created_at = now() - interval '31 days' where id = any($1)", [[alex, sam]]);
+  await nightly();
+  check("H1: a demo-only group and its people (stand-in included) are cleaned up after 30 days",
+    !(await exists("public.groups", g)) && !(await exists("auth.users", alex)) && !(await exists("auth.users", sam)) && !(await exists("auth.users", riley)));
+});
+
+await story("H1 demo-only group with a full history", async () => {
+  const [alex, sam] = [await demo("Alex"), await demo("friend-sam")];
+  const g = await group(alex, sam);
+  const riley = await standin(g, alex, "Riley");
+  const e = await save(alex, g, alex, { [alex]: 100, [sam]: 100, [riley]: 100 }, { repeat: "monthly", date: day(70) });
+  await as(sam, "select public.materialize_recurring($1)", [g]);
+  await pay(sam, g, sam, alex, 100);
+  await as(sam, "insert into public.expense_comments (expense_id, group_id, body) values ($1, $2, 'Hi')", [e, g]);
+  await nightly();
+  check("H1: a demo group with expenses, payments and comments is cleaned up too", !(await exists("public.groups", g)) && !(await exists("auth.users", riley)));
+});
+
+await story("H1 demo account in a real group", async () => {
+  const [ann, alex, sam] = [await real("Ann"), await demo("Alex"), await demo("friend-sam")];
+  const g = await group(ann, alex);
+  await save(alex, g, alex, { [ann]: 3000, [alex]: 3000 });
+  const sandbox = await group(alex, sam); // the same demo's own sample group: all or nothing
+  await save(sam, sandbox, sam, { [alex]: 500, [sam]: 500 });
+  const before = await books();
+  await nightly();
+  const after = await books();
+  check("H1: a demo account that joined a real group is kept, balances unchanged", (await exists("auth.users", alex)) && unchanged(before, after).length === 0 && after[g]);
+  check("H1: its sample group is kept whole as well (no half-deleted books)", Boolean(after[sandbox]) && (await exists("auth.users", sam)));
+});
+
+await story("H1 real person who left a demo group", async () => {
+  for (const trace of ["shares", "payments", "membership"]) {
+    const [alex, ann] = [await demo("Alex"), await real("Ann")];
+    const g = await group(alex, ann);
+    if (trace === "shares") {
+      await save(alex, g, alex, { [alex]: 500, [ann]: 500 });
+      await save(ann, g, ann, { [alex]: 500, [ann]: 500 });
+    }
+    if (trace === "payments") { await pay(ann, g, ann, alex, 700); await pay(ann, g, alex, ann, 700); }
+    await as(ann, "select public.leave_group($1)", [g]);
+    const before = await books();
+    await nightly();
+    check(`H1: a real person who left a demo group still protects it (only in its ${trace})`, (await exists("public.groups", g)) && (await exists("auth.users", alex)) && unchanged(before, await books()).length === 0);
+  }
+});
+
+await story("H1 age limits inside one group", async () => {
+  const [old, young] = [await demo("Old", 40), await demo("Young", 5)];
+  const g = await group(old, young);
+  await nightly();
+  check("H1: a demo group waits until everyone in it is past 30 days", (await exists("public.groups", g)) && (await exists("auth.users", old)));
+});
+
+await story("H1 test accounts", async () => {
+  const [t1, t2, t3] = [await person("Tess", { email: `claude-e2e-t-${n}@example.com`, age: 2 }), await nameOnly("E2E Bo", 2), await real("Rae")];
+  const g = await group(t1, t2), g2 = await group(t2, t3);
+  await nightly();
+  check("H1: test accounts linked to a real person are kept, with both groups", (await exists("public.groups", g)) && (await exists("public.groups", g2)) && (await exists("auth.users", t1)));
+  const t4 = await person("Tom", { email: `claude-e2e-u-${n}@example.com`, age: 2 });
+  const g3 = await group(t4);
+  await save(t4, g3, t4, { [t4]: 100 });
+  await nightly();
+  check("H1: test accounts on their own go after a day", !(await exists("auth.users", t4)) && !(await exists("public.groups", g3)));
+});
+
+await story("H1 unclear history", async () => {
+  const alex = await demo("Alex");
+  const g = await group(alex);
+  await admin("insert into public.activity (group_id, actor_id, kind, details) values ($1, null, 'member_joined', $2)", [g, { user_id: "00000000-0000-4000-9999-000000000001" }]);
+  await nightly();
+  check("H1: a group with someone unknown in its history is kept", (await exists("public.groups", g)) && (await exists("auth.users", alex)));
+});
+
+await story("H1 preview query", async () => {
+  const ids = [await demo("Pia"), await demo("Pam"), await nameOnly("Pat", 50)];
+  await group(ids[0], ids[1]);
+  const before = { accounts: await one("select count(*)::int from auth.users"), groups: await one("select count(*)::int from public.groups") };
+  const said = (await db.exec(readFileSync(here("supabase/cleanup_preview.sql"), "utf8"))).at(-1).rows[0];
+  await nightly();
+  const after = { accounts: await one("select count(*)::int from auth.users"), groups: await one("select count(*)::int from public.groups") };
+  check("H1: the read-only preview counts exactly what the next run removes",
+    said.accounts_to_remove === before.accounts - after.accounts && said.groups_to_remove === before.groups - after.groups && said.accounts_to_remove >= 3, { said, before, after });
+});
+
+await story("H1 the nightly job", async () => {
+  const jobs = () => admin("select jobname, schedule, command, active from cron.job where jobname = 'cleanup-demo-accounts'");
+  const newest = files.at(-1);
+  const want = [{ jobname: "cleanup-demo-accounts", schedule: "0 4 * * *", command: "select public.cleanup_old_demo_accounts()", active: true }];
+  await apply(db, newest);
+  check("job: still there once when it already existed", JSON.stringify(await jobs()) === JSON.stringify(want), await jobs());
+  await admin("select cron.unschedule('cleanup-demo-accounts')");
+  check("job: gone after Brian switches it off by hand", (await jobs()).length === 0);
+  await apply(db, newest);
+  check("job: back on after the migration, same name and time", JSON.stringify(await jobs()) === JSON.stringify(want), await jobs());
+  const a = await real("Ann");
+  for (const fn of ["cleanup_old_demo_accounts()", "cleanup_plan()"])
+    check(`job: signed-in people can't run ${fn}`, /permission denied/.test(await fails(as(a, `select * from public.${fn}`))));
+});
+
+// ---------------------------------------------------------------- H3: recurring copies are never charged twice
+
+const copies = async (id) => (await admin("select expense_date::text d from public.expenses where recurring_source_id = $1 order by 1", [id])).map((r) => r.d);
+const fill = (who, g) => as(who, "select public.materialize_recurring($1)", [g]);
+
+await story("H3", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const shares = { [a]: 120000, [b]: 120000 };
+  const rent = (o) => save(a, g, a, shares, { description: "Rent", date: day(70), repeat: "monthly", ...o });
+  const id = await rent({});
+  await fill(b, g);
+  const first = await copies(id);
+  check("H3: a monthly bill from 70 days ago gets its 2 copies", first.length === 2, first);
+  await rent({ id, repeat: "none" });
+  await rent({ id });
+  await fill(b, g);
+  check("H3: stop, then repeat again: still 2 copies", (await copies(id)).length === 2, await copies(id));
+  await rent({ id, date: day(69) });
+  await fill(b, g);
+  check("H3: a one-day date change adds no second set", (await copies(id)).length === 2, await copies(id));
+  await rent({ id, date: day(69), repeat: "biweekly" });
+  await fill(b, g);
+  check("H3: monthly to every 2 weeks doesn't fill in the past again", (await copies(id)).length === 2, await copies(id));
+  // The next copy still comes: look at the counter's next date.
+  const next = await one("select (repeat_anchor + interval '2 weeks' * (repeat_count + 1))::date > current_date and (repeat_anchor + interval '2 weeks' * repeat_count)::date <= current_date from public.expenses where id = $1", [id]);
+  check("H3: it goes on from today (the next date is the first one after today)", next === true);
+
+  const other = await save(a, g, a, shares, { description: "Internet", date: day(70), repeat: "monthly" });
+  await fill(b, g);
+  await admin("delete from public.expenses where recurring_source_id = $1", [other]);
+  await as(a, "update public.expenses set repeat_interval = 'none', repeat_anchor = null where id = $1", [other]);
+  await save(a, g, a, shares, { id: other, description: "Internet", date: day(70), repeat: "monthly" });
+  await fill(b, g);
+  check("H3: copies someone deleted don't come back after stop and repeat", (await copies(other)).length === 0, await copies(other));
+
+  const late = await save(a, g, a, shares, { description: "Gym", date: day(40) });
+  await save(a, g, a, shares, { id: late, description: "Gym", date: day(40), repeat: "monthly" });
+  await fill(b, g);
+  check("H3: an expense that never repeated still fills in from its own date", (await copies(late)).length === 1, await copies(late));
+});
+
+// ---------------------------------------------------------------- H4: nobody is charged after leaving
+
+await story("H4 someone in the split leaves", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  const id = await save(a, g, a, { [a]: 400, [b]: 400, [c]: 400 }, { description: "Rent", date: day(20), repeat: "monthly" });
+  const other = await save(a, g, a, { [a]: 400, [b]: 400 }, { description: "Internet", date: day(20), repeat: "monthly" });
+  await pay(c, g, c, a, 400);
+  const was = await one("select updated_at::text from public.expenses where id = $1", [id]);
+  await as(c, "select public.leave_group($1)", [g]);
+  check("H4: a repeating bill stops when someone in it leaves", (await one("select repeat_interval from public.expenses where id = $1", [id])) === "none");
+  check("H4: other repeating bills go on", (await one("select repeat_interval from public.expenses where id = $1", [other])) === "monthly");
+  check("H4: an edit form opened before that sees a newer version", (await one("select updated_at::text from public.expenses where id = $1", [id])) !== was);
+  const log = (await admin("select kind, actor_id, details from public.activity where group_id = $1 and details ->> 'left_user' is not null", [g]));
+  check("H4: the activity list says which bill stopped, and for whom", log.length === 1 && log[0].kind === "expense_updated" && log[0].details.description === "Rent" && log[0].details.left_user === c, log);
+});
+
+await story("H4 a member is removed", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  const id = await save(c, g, c, { [a]: 400, [b]: 400 }, { description: "Rent", date: day(20), repeat: "monthly" });
+  await pay(a, g, a, c, 400); await pay(b, g, b, c, 400);
+  await as(a, "select public.remove_member($1, $2)", [g, c]);
+  check("H4: a repeating bill stops when its payer is removed", (await one("select repeat_interval from public.expenses where id = $1", [id])) === "none");
+});
+
+await story("H4 left before the fix", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  const id = await save(c, g, c, { [a]: 400, [b]: 400, [c]: 400 }, { description: "Rent", date: day(70), repeat: "monthly" });
+  const fine = await save(a, g, a, { [a]: 400, [b]: 400 }, { description: "Internet", date: day(70), repeat: "monthly" });
+  await admin("delete from public.group_members where group_id = $1 and user_id = $2", [g, c]); // as it was left by the old version
+  await fill(a, g);
+  check("H4: no copy is made for someone who already left", (await copies(id)).length === 0, await copies(id));
+  check("H4: the other bills still get their copies", (await copies(fine)).length === 2);
+  const d = await real("Dan");
+  check("H4: an outsider can't stop it", (await as(d, "select public.stop_repeating($1) ok", [id]))[0].ok === false);
+  check("H4: Stop repeating works although the payer left", (await as(b, "select public.stop_repeating($1) ok", [id]))[0].ok === true
+    && (await one("select repeat_interval from public.expenses where id = $1", [id])) === "none");
+  const names = await as(a, "select * from public.former_members($1)", [g]);
+  check("H2: members can see the name of someone who left (for the message)", names.length === 1 && names[0].id === c && names[0].name === "Cal", names);
+  check("H2: outsiders can't", (await as(d, "select * from public.former_members($1)", [g])).length === 0);
+});
+
+// ---------------------------------------------------------------- H5: the same expense sent twice
+
+const send = (by, gid, clientId, cents = 3000, extra = "") => as(by,
+  `select public.save_expense(p_expense_id => null, p_group_id => $1, p_description => 'Taxi', p_amount_cents => $2, p_currency => 'USD', p_paid_by => $3,
+     p_category => 'general', p_notes => null, p_expense_date => current_date, p_split_type => 'equal', p_splits => $4, p_client_id => $5 ${extra}) id`,
+  [gid, cents, by, JSON.stringify([{ user_id: by, share_cents: cents }]), clientId]).then((r) => r[0].id);
+
+await story("H5", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const key = "11111111-1111-4111-8111-111111111111";
+  const first = await send(a, g, key), again = await send(a, g, key);
+  check("H5: the same expense sent twice is stored once", first === again && (await one("select count(*)::int from public.expenses where group_id = $1", [g])) === 1);
+  check("H5: its shares aren't doubled", (await one("select sum(share_cents)::int from public.expense_splits where expense_id = $1", [first])) === 3000);
+  check("H5: another expense is its own", (await send(a, g, "22222222-2222-4222-8222-222222222222")) !== first);
+  check("H5: the id can't be changed afterwards", /permission denied/.test(await fails(as(a, "update public.expenses set client_id = null where id = $1", [first]))));
+});
+
+await story("H9 at the database", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const id = await save(a, g, a, { [a]: 2500, [b]: 2500 });
+  const base = await one("select updated_at::text from public.expenses where id = $1", [id]);
+  const edit = (by, cents, basis) => as(by,
+    `select public.save_expense(p_expense_id => $1, p_group_id => $2, p_description => 'Dinner', p_amount_cents => $3, p_currency => 'USD', p_paid_by => $4,
+       p_category => 'general', p_notes => null, p_expense_date => current_date, p_split_type => 'equal', p_splits => $5, p_base => $6)`,
+    [id, g, cents, a, JSON.stringify([{ user_id: a, share_cents: cents }]), basis]);
+  await edit(b, 8000, base);
+  let code = ""; try { await edit(a, 5000, base); } catch (e) { code = e.code; }
+  check("H9: a save based on an older version is refused", code === "ST409", code);
+  check("H9: and the other person's amount and shares stay", (await one("select amount_cents from public.expenses where id = $1", [id])) === 8000
+    && (await one("select sum(share_cents)::int from public.expense_splits where expense_id = $1", [id])) === 8000);
+});
+
+// ---------------------------------------------------------------- M4: "That's me" on a shared expense
+
+await story("M4", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const sam = await standin(g, a, "Sam");
+  const both = await save(a, g, a, { [a]: 3000, [b]: 3000, [sam]: 3000 });
+  const pct = await save(a, g, a, { [b]: 5000, [sam]: 5000 }, { type: "percent", details: { values: { [b]: "50", [sam]: "50" } } });
+  const alone = await save(a, g, a, { [a]: 3000, [sam]: 3000 });
+  await as(b, "select public.claim_standin($1)", [sam]);
+  const of = async (id) => (await admin("select e.split_type t, e.split_details d, (select jsonb_object_agg(user_id, share_cents) from public.expense_splits where expense_id = e.id) s from public.expenses e where id = $1", [id]))[0];
+  const x = await of(both), y = await of(pct), z = await of(alone);
+  check("M4: when both were on an expense it becomes By amount, 6000 and 3000", x.t === "exact" && x.s[b] === 6000 && x.s[a] === 3000, x);
+  check("M4: the same for By %, with the old percentages gone", y.t === "exact" && y.d === null && y.s[b] === 10000, y);
+  check("M4: an expense with only the stand-in stays as it was", z.t === "equal" && z.s[b] === 3000, z);
+});
+
+// ---------------------------------------------------------------- M9: a removed person's old link
+
+await story("M9", async () => {
+  const [a, b] = [await real("Ann"), await real("Ben")];
+  const g = await group(a, b);
+  const code = () => one("select join_code from public.groups where id = $1", [g]);
+  const old = await code();
+  await as(a, "select public.remove_member($1, $2)", [g, b]);
+  check("M9: the old invite code stops working when someone is removed", /No group found/.test(await fails(as(b, "select public.join_group($1)", [old]))) && (await code()) !== old);
+  const sam = await standin(g, a, "Sam");
+  const kept = await code();
+  await as(a, "select public.remove_member($1, $2)", [g, sam]);
+  check("M9: removing a name nobody joined with keeps the link others may be about to use", (await code()) === kept);
+});
+
+console.log(`SUMMARY  ${passed + failed} checks, ${passed} passed, ${failed} failed`);
+await db.close();
+process.exit(failed ? 1 : 0);

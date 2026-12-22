@@ -1,3 +1,6 @@
+-- DON'T RUN THIS AGAIN (2026-12-22): its clean-up function could delete the history of people who left a group.
+-- 20261222100000_review_fixes.sql replaced it; if you do run this file, run that one right after it.
+--
 -- Name-only accounts that never join or create a group delete themselves after 30 days (Brian, 2026-11-15).
 -- Same nightly job as before (4am UTC); it now also removes "Start now" accounts that are in no group 30 days after they
 -- were made. Anyone in a group, every email account, and stand-ins in a group are never touched.
