@@ -191,6 +191,11 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   the expense left the group; title, category, date and notes can. New expenses carry a `client_id`, stored once.
 - **Forms** use `useSafeAction` / `SafeForm` (`src/components/`): a dropped connection keeps the form and says so. They keep
   `action={...}`, so they still post without JavaScript.
+- **Actions end with `go(path)`** (`src/lib/go.ts`), never `redirect()`: pages one tap away are loaded ahead (`prefetch`), and
+  `go` throws those away after a save. `FreshCheck` refreshes one that was loaded over 30 s before the tap.
+- **Saved ahead for offline** (`saveAhead` in `src/lib/kept-pages.ts`): installed, every page that can be reached (up to 160, 25
+  expenses a group); in a browser tab, the pages one tap away. Tests: `tests/e2e/offline-all.mjs`, `looks.mjs`.
+- **Light**: the Supabase browser library (a quarter of the code) is only ever loaded with `import()` after the page works.
 - **Offline**: `public/sw.js` keeps pages, `src/lib/kept-pages.ts` talks to it, `src/lib/offline-queue.ts` holds what
   waits (per account). Signing out clears the kept pages.
 - Repeating expenses stop when someone in them leaves or is removed (`stop_repeats_of`), and removing a member makes a new

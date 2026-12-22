@@ -4,6 +4,7 @@ import { useState } from "react";
 import type { FormState } from "@/app/auth/actions";
 import { Button, FormMessage, Input, Label, Select } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
+import { myQueue, removeFromQueue } from "@/lib/offline-queue";
 
 type Action = (prev: FormState, formData: FormData) => Promise<FormState>;
 type StandIn = { id: string; name: string };
@@ -24,13 +25,16 @@ function WhichOne({ standins, value, onChange }: { standins: StandIn[]; value: s
   );
 }
 
-export function JoinForm({ action, signedInAs, standins = [] }: { action: Action; signedInAs: string | null; standins?: StandIn[] }) {
-  const { state, formAction, pending, submit } = useSafeAction(action);
+export function JoinForm({ action, signedInAs, demo = false, standins = [] }: { action: Action; signedInAs: string | null; demo?: boolean; standins?: StandIn[] }) {
+  const { state, formAction, pending, submit } = useSafeAction(action, {
+    // Joining from the demo ends it, so what it still had waiting to send goes too.
+    onDone: () => { if (demo) for (const x of myQueue()) removeFromQueue(x.id); },
+  });
   const { state: emailState, formAction: emailAction, pending: emailPending, submit: emailSubmit } = useSafeAction(action);
   const [pick, setPick] = useState(""); // nobody picked until they tap their name
   const pickedName = standins.find((s) => s.id === pick)?.name;
-  const cta = pending ? "Joining…" : pickedName ? `Join as ${pickedName}` : "Join the group";
-  if (signedInAs !== null) {
+  const cta = pending ? "Joining…" : pickedName ? `Join as ${pickedName}` : demo ? "Join with your own name" : "Join the group";
+  if (signedInAs !== null && !demo) {
     return (
       <form action={formAction} onSubmit={submit} className="mt-5 space-y-3">
         {standins.length > 0 && <WhichOne standins={standins} value={pick} onChange={setPick} />}
@@ -46,13 +50,14 @@ export function JoinForm({ action, signedInAs, standins = [] }: { action: Action
         {standins.length > 0 && <WhichOne standins={standins} value={pick} onChange={setPick} />}
         <div className={pickedName ? "hidden" : ""}>
           <Label htmlFor="name">Your name</Label>
-          <Input id="name" name="name" autoComplete="given-name" maxLength={60} required={standins.length === 0} />
+          <Input id="name" name="name" autoComplete="given-name" placeholder={demo ? "e.g. Alex" : undefined} maxLength={60} required={standins.length === 0} />
         </div>
         <FormMessage state={state} />
         <Button type="submit" disabled={pending} className="w-full py-3 text-base">{cta}</Button>
-        <p className="text-xs leading-relaxed text-gray-500">No sign-up. Your account stays on this device; you can add an email later in your profile.</p>
+        {demo && <input type="hidden" name="leave_demo" value="1" />}
+        <p className="text-xs leading-relaxed text-gray-500">{demo ? "You're in the demo now, which can't join real groups. Joining signs you out of the demo and ends it." : "No sign-up. Your account stays on this device; you can add an email later in your profile."}</p>
       </form>
-      <details className="group mt-4 border-t border-gray-100 pt-3" open={Boolean(emailState?.error)}>
+      {!demo && <details className="group mt-4 border-t border-gray-100 pt-3" open={Boolean(emailState?.error)}>
         <summary className="cursor-pointer list-none text-center text-sm text-gray-600 [&::-webkit-details-marker]:hidden">
           Have an account with an email? <span className="font-semibold text-brand-600">Sign in</span>
         </summary>
@@ -77,7 +82,7 @@ export function JoinForm({ action, signedInAs, standins = [] }: { action: Action
           <FormMessage state={emailState} />
           <Button type="submit" variant="secondary" disabled={emailPending} className="w-full">{emailPending ? "Signing in…" : "Sign in and join"}</Button>
         </form>
-      </details>
+      </details>}
     </>
   );
 }

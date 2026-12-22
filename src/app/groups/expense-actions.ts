@@ -1,10 +1,10 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { formatMoney } from "@/lib/money";
 import { saveExpenseCore, type ExpenseVersion, type SaveResult } from "@/lib/save-expense";
 import type { FormState } from "@/app/auth/actions";
+import { go } from "@/lib/go";
 
 const RECEIPT_TYPES: Record<string, string> = {
   "image/jpeg": "jpg",
@@ -34,7 +34,7 @@ export async function saveExpense(
     return { error: `Not saved: it was changed since you opened it. It is now “${c.description}”, ${formatMoney(c.amount_cents, c.currency)}. Reload the page to start from that one.`, conflict: c };
   }
   const target = expenseId || r.receiptFailed ? `/groups/${groupId}/expenses/${r.savedId}` : `/groups/${groupId}`;
-  redirect(r.receiptFailed ? `${target}?receipt=failed` : target);
+  go(r.receiptFailed ? `${target}?receipt=failed` : target);
 }
 
 // Offline (Brian, 2026-12-20): an expense added or edited with no connection is kept on the phone and sent here once
@@ -103,7 +103,7 @@ export async function deleteExpense(groupId: string, expenseId: string): Promise
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Expense not found." };
   if (row?.receipt_path) await supabase.storage.from("receipts").remove([row.receipt_path]);
-  redirect(`/groups/${groupId}?deleted=expense`);
+  go(`/groups/${groupId}?deleted=expense`);
 }
 
 export async function stopRepeating(groupId: string, expenseId: string): Promise<FormState> {
@@ -125,7 +125,7 @@ export async function stopRepeating(groupId: string, expenseId: string): Promise
   } else if (!rpc.data) {
     return { error: "Expense not found." };
   }
-  redirect(`/groups/${groupId}/expenses/${expenseId}?stopped=1`);
+  go(`/groups/${groupId}/expenses/${expenseId}?stopped=1`);
 }
 
 export async function addComment(groupId: string, expenseId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -135,7 +135,7 @@ export async function addComment(groupId: string, expenseId: string, _prev: Form
   const supabase = await createClient();
   const { error } = await supabase.from("expense_comments").insert({ expense_id: expenseId, group_id: groupId, body });
   if (error) return { error: error.code === "42501" ? "You can't comment in this group." : error.message };
-  redirect(`/groups/${groupId}/expenses/${expenseId}#comments`);
+  go(`/groups/${groupId}/expenses/${expenseId}#comments`);
 }
 
 export async function deleteComment(groupId: string, expenseId: string, commentId: string): Promise<FormState> {
@@ -143,5 +143,5 @@ export async function deleteComment(groupId: string, expenseId: string, commentI
   const { data, error } = await supabase.from("expense_comments").delete().eq("id", commentId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "You can only delete your own comments." };
-  redirect(`/groups/${groupId}/expenses/${expenseId}#comments`);
+  go(`/groups/${groupId}/expenses/${expenseId}#comments`);
 }

@@ -1,11 +1,11 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { demoJoinError } from "@/lib/demo";
 import { cleanJoinCode, isJoinCode } from "@/lib/join-code";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { isCurrency } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
+import { go } from "@/lib/go";
 
 export async function createGroup(_prev: FormState, formData: FormData): Promise<FormState> {
   const name = String(formData.get("name") ?? "").trim();
@@ -17,7 +17,7 @@ export async function createGroup(_prev: FormState, formData: FormData): Promise
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("create_group", { group_name: name, group_currency: currency });
   if (error) return { error: error.message };
-  redirect(`/groups/${data}`);
+  go(`/groups/${data}`);
 }
 
 export async function joinGroup(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -29,7 +29,7 @@ export async function joinGroup(_prev: FormState, formData: FormData): Promise<F
   const supabase = await createClient();
   const { data, error } = await supabase.rpc("join_group", { code });
   if (error) return { error: error.message };
-  redirect(`/groups/${data}`);
+  go(`/groups/${data}`);
 }
 
 export async function updateGroupSettings(groupId: string, _prev: FormState, formData: FormData): Promise<FormState> {
@@ -48,14 +48,14 @@ export async function updateGroupSettings(groupId: string, _prev: FormState, for
     .select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "You can't edit this group." };
-  redirect(`/groups/${groupId}/settings?saved=1`);
+  go(`/groups/${groupId}/settings?saved=1`);
 }
 
 export async function regenerateCode(groupId: string): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("regenerate_join_code", { gid: groupId });
   if (error) return { error: error.message };
-  redirect(`/groups/${groupId}/settings?saved=code`);
+  go(`/groups/${groupId}/settings?saved=code`);
 }
 
 export async function removeMember(groupId: string, userId: string): Promise<FormState> {
@@ -75,14 +75,14 @@ export async function removeMember(groupId: string, userId: string): Promise<For
   const after = await look();
   const saved = before.code && after.code && before.code !== after.code ? "removedcode" : "removed";
   const stopped = before.repeating !== undefined && after.repeating !== undefined ? before.repeating - after.repeating : 0;
-  redirect(`/groups/${groupId}/settings?saved=${saved}${stopped > 0 ? `&stopped=${stopped}` : ""}`);
+  go(`/groups/${groupId}/settings?saved=${saved}${stopped > 0 ? `&stopped=${stopped}` : ""}`);
 }
 
 export async function leaveGroup(groupId: string): Promise<FormState> {
   const supabase = await createClient();
   const { error } = await supabase.rpc("leave_group", { gid: groupId });
   if (error) return { error: error.message };
-  redirect("/?left=1");
+  go("/?left=1");
 }
 
 export async function deleteGroup(groupId: string): Promise<FormState> {
@@ -90,5 +90,5 @@ export async function deleteGroup(groupId: string): Promise<FormState> {
   const { data, error } = await supabase.from("groups").delete().eq("id", groupId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Only the person who created the group can delete it." };
-  redirect("/?deleted=1");
+  go("/?deleted=1");
 }

@@ -19,6 +19,7 @@ export type NewItem = Omit<QueuedExpense, "at" | "error">;
 const KEY = "st-off-queue";
 export const QUEUE_EVENT = "st-offline-queue";
 export const OFFLINE_EVENT = "st-offline-change";
+export const SEND_EVENT = "st-send-now"; // "Try again" on an expense that couldn't be sent
 
 export function readQueue(): QueuedExpense[] {
   try {

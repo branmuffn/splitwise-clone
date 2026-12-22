@@ -2,7 +2,6 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
-import { getBrowserClient } from "@/lib/supabase/client";
 import { OFFLINE_EVENT } from "@/lib/offline-queue";
 import { Announce } from "./announce";
 
@@ -22,39 +21,47 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
   // Realtime notices; back online it says Connecting… until Realtime is live again.
   // Read when this shows up as well: on a page kept from last time the strip already knows before this listens (2026-12-22).
   const noNet = useSyncExternalStore(onOfflineChange, () => Boolean((window as unknown as { __stOffline?: boolean }).__stOffline), () => false);
-  const shown = noNet ? "offline" : status;
+  // T4 A: showing a kept copy while the site is slow isn't "Offline".
+  const slow = noNet && Boolean((window as unknown as { __stSlow?: boolean }).__stSlow);
+  const shown = slow ? "updating" : noNet ? "offline" : status;
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    const supabase = getBrowserClient();
     const refresh = () => {
       // Several rows change per save (expense + splits); refresh once.
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => router.refresh(), 300);
     };
-    let channel = supabase.channel(`group-${groupId}`);
-    for (const table of TABLES) {
-      const filter = table === "groups" ? `id=eq.${groupId}` : `group_id=eq.${groupId}`;
-      channel = channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, refresh);
-    }
-    let cancelled = false;
-    // Realtime needs the user's access token to apply row level security.
-    supabase.auth.getSession().then(({ data }) => {
+    let cancelled = false, stop = () => {}, again: ReturnType<typeof setTimeout> | undefined;
+    // The live-update library is a quarter of the page's code, so it loads after the page can be used (2026-12-22).
+    const start = async () => {
+      const supabase = (await import("@/lib/supabase/client")).getBrowserClient();
+      // Realtime needs the user's access token to apply row level security.
+      const { data } = await supabase.auth.getSession();
       if (cancelled) return;
       if (data.session) supabase.realtime.setAuth(data.session.access_token);
+      let channel = supabase.channel(`group-${groupId}`);
+      for (const table of TABLES) {
+        const filter = table === "groups" ? `id=eq.${groupId}` : `group_id=eq.${groupId}`;
+        channel = channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, refresh);
+      }
+      stop = () => { supabase.removeChannel(channel); };
       channel.subscribe((s) => setStatus(s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "offline" : "connecting"));
-    });
+    };
+    const begin = () => { start().catch(() => { if (!cancelled) { setStatus("offline"); again = setTimeout(begin, 15000); } }); }; // no connection just now
+    begin();
     return () => {
       cancelled = true;
+      clearTimeout(again);
       if (timer.current) clearTimeout(timer.current);
-      supabase.removeChannel(channel);
+      stop();
     };
   }, [groupId, router]);
 
   return (
     <span className="inline-flex items-center gap-1.5 text-xs text-gray-500" title="Updates appear automatically when others make changes">
       <span className={`h-2 w-2 rounded-full ${shown === "live" ? "bg-brand-500" : shown === "offline" ? "bg-gray-300" : "bg-amber-400"}`} />
-      {shown === "live" ? "Live" : shown === "offline" ? "Offline" : "Connecting…"}
+      {shown === "live" ? "Live" : shown === "offline" ? "Offline" : shown === "updating" ? "Updating…" : "Connecting…"}
       {/* ST-09: speak up only when live updates stop, not "Live" on every page. Absolutely positioned, so the inline-flex
           gap ignores it. */}
       <Announce text={shown === "offline" ? "Live updates stopped. Reload the page to see new changes." : ""} />

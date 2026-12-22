@@ -135,6 +135,24 @@ export type StoredExpense = {
   splits: Share[];
 };
 
+// The form filled in again from an expense kept on this phone, so one that couldn't be sent can be corrected (T3 A, 2026-12-22).
+export function queuedDefaults(entries: [string, string][], from: ExpenseDefaults, memberIds: string[]): ExpenseDefaults {
+  const f = new Map(entries), get = (k: string, or = "") => f.get(k) ?? or;
+  const splitType = SPLIT_TYPES.some((x) => x.value === get("split_type")) ? (get("split_type") as SplitType) : from.splitType;
+  const count = Math.min(50, Number(get("item_count")) || 0);
+  return {
+    ...from,
+    description: get("description"), amount: get("amount"), currency: get("currency", from.currency),
+    paidBy: memberIds.includes(get("paid_by")) ? get("paid_by") : from.paidBy,
+    category: get("category", from.category), notes: get("notes"), date: get("expense_date", from.date),
+    repeat: get("repeat_interval", from.repeat), splitType,
+    included: splitType === "equal" ? memberIds.filter((id) => get(`include_${id}`) === "on") : from.included,
+    values: Object.fromEntries(memberIds.filter((id) => f.has(`value_${id}`)).map((id) => [id, get(`value_${id}`)])),
+    items: count ? Array.from({ length: count }, (_, i) => ({ name: get(`item_${i}_name`), price: get(`item_${i}_price`), who: memberIds.filter((id) => get(`item_${i}_who_${id}`) === "on") })) : from.items,
+    tax: get("tax"), tip: get("tip"),
+  };
+}
+
 export function editDefaults(e: StoredExpense, memberIds: string[]): ExpenseDefaults {
   const details = (e.split_details ?? {}) as SplitDetails;
   const shareOf = (uid: string) => e.splits.find((s) => s.user_id === uid)?.share_cents ?? 0;
@@ -203,6 +221,10 @@ export function sameMoney(get: Get, d: ExpenseDefaults, memberIds: string[]): bo
 // Messages for an expense with someone who left. `who` is their name(s), or nothing when it isn't known.
 export const payerLeftMessage = (who?: string) =>
   `${who ? `${who} paid for this and` : "The person who paid for this"} left the group, so it can't be changed unless they join again.`;
+// The notice at the top of the form (T2 A): the first part is bold.
+export const leftNotice = (payer: boolean, who?: string): [string, string] => payer
+  ? [`${who || "The person who paid for this"} left the group.`, "They paid for this, so it can't be changed unless they join again."]
+  : [`${who || "Someone in this expense"} left the group.`, "The amount, payer and split stay as they are. You can still change the title, category, date and notes."];
 export const moneyLockedMessage = (who?: string) =>
   `${who || "Someone in this expense"} left this group, so the amount, payer and split can't be changed. You can still change the title, category, date and notes.`;
 export const cantRepeatMessage = (who?: string) => `${who || "Someone in this expense"} left this group, so this expense can't repeat.`;

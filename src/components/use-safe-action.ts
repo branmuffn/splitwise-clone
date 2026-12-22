@@ -4,6 +4,7 @@ import { unstable_isUnrecognizedActionError, unstable_rethrow } from "next/navig
 import { startTransition, useActionState, useCallback, useRef, useState, useTransition } from "react";
 import { requestFormReset } from "react-dom";
 import type { FormState } from "@/app/auth/actions";
+import { markChanged } from "@/lib/kept-pages";
 import { isNetworkError } from "@/lib/net-errors";
 import { isOffline } from "@/lib/offline-queue";
 
@@ -46,6 +47,7 @@ export function useSafeSubmit<S extends FormState>(call: (formData: FormData) =>
         try {
           unstable_rethrow(e); // a redirect: it worked, and Next takes over from here
         } catch (redirect) {
+          markChanged();
           onDone?.();
           throw redirect;
         }
@@ -63,7 +65,7 @@ export function useSafeSubmit<S extends FormState>(call: (formData: FormData) =>
         // As React does after a form action, but only when it worked: after an error, what was typed stays.
         if (form && !state?.error) requestFormReset(form);
       });
-      if (!state?.error) onDone?.();
+      if (!state?.error) { markChanged(); onDone?.(); }
     });
   }, [call, onLost, onDone]);
 

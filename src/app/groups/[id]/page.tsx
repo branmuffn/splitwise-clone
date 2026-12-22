@@ -142,12 +142,12 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
         {/* Phones (Brian picked S2, 2026-11-14): Add expense moves to the round + button, Settle up goes full width, and
             Charts / Activity / Settings become one row of tabs. Tablets and laptops: unchanged. */}
         <div className="flex flex-wrap gap-2">
-          <ButtonLink href={`/groups/${id}/expenses/new`} className="max-sm:hidden">+ Add expense</ButtonLink>
-          <ButtonLink href={`/groups/${id}/settle`} variant="owe" className="max-sm:w-full max-sm:py-3">Settle up</ButtonLink>
+          <ButtonLink href={`/groups/${id}/expenses/new`} prefetch className="max-sm:hidden">+ Add expense</ButtonLink>
+          <ButtonLink href={`/groups/${id}/settle`} prefetch variant="owe" className="max-sm:w-full max-sm:py-3">Settle up</ButtonLink>
           <div className="flex flex-wrap gap-2 max-sm:w-full max-sm:flex-nowrap max-sm:gap-0 max-sm:border-b max-sm:border-gray-200 max-sm:*:flex-1 max-sm:*:rounded-none max-sm:*:border-0 max-sm:*:bg-transparent max-sm:*:py-3 max-sm:*:shadow-none">
-            <ButtonLink href={`/groups/${id}/stats`} variant="secondary">Charts</ButtonLink>
-            <ButtonLink href={`/groups/${id}/activity`} variant="secondary">Activity</ButtonLink>
-            <ButtonLink href={`/groups/${id}/settings`} variant="secondary">Settings</ButtonLink>
+            <ButtonLink href={`/groups/${id}/stats`} prefetch variant="secondary">Charts</ButtonLink>
+            <ButtonLink href={`/groups/${id}/activity`} prefetch variant="secondary">Activity</ButtonLink>
+            <ButtonLink href={`/groups/${id}/settings`} prefetch variant="secondary">Settings</ButtonLink>
           </div>
         </div>
       </Card>
@@ -157,10 +157,10 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
           <span className="text-gray-500">Show balances:</span>
           {/* ST-19: the selected view is announced (aria-current), not only shown by the white background. */}
           <div className="inline-flex rounded-lg bg-gray-100 p-1">
-            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} aria-current={!view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}${filterQuery ? `?${filterQuery}` : ""}`} prefetch aria-current={!view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${!view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
               By currency
             </Link>
-            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
+            <Link href={`/groups/${id}?view=converted${filterQuery ? `&${filterQuery}` : ""}`} prefetch aria-current={view.converted ? "true" : undefined} className={`tap-pad rounded-md px-3 py-1 font-medium ${view.converted ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`}>
               All in {shownCode(group.default_currency)}
             </Link>
           </div>
@@ -193,6 +193,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
           mockup), plus room at the bottom so it never covers the last row. Tablets and laptops use the header button. */}
       <Link
         href={`/groups/${id}/expenses/new`}
+        prefetch
         aria-label="Add expense"
         className="fixed bottom-[calc(1.25rem+env(safe-area-inset-bottom))] right-5 z-40 grid h-[68px] w-[68px] place-items-center rounded-full bg-brand-500 text-4xl font-light leading-none text-white shadow-lg shadow-black/25 transition active:scale-95 sm:hidden"
       >

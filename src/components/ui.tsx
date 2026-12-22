@@ -134,7 +134,7 @@ export function Chevron({ dir = "right", className = "" }: { dir?: "left" | "rig
 
 export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
-    <Link href={href} className="tap-pad inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:underline max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-base">
+    <Link href={href} prefetch className="tap-pad inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:underline max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-base">
       <Chevron dir="left" /> {children}
     </Link>
   );

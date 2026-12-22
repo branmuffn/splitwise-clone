@@ -5,7 +5,7 @@ import { BackLink } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { editDefaults } from "@/lib/expense-input";
 import { joinAnd } from "@/lib/remind";
-import { formerNames } from "@/lib/save-expense";
+import { formerPeople } from "@/lib/save-expense";
 import { createClient } from "@/lib/supabase/server";
 import { saveExpense } from "../../../../expense-actions";
 import { ExpenseForm, type LeftInExpense } from "../../../../expense-form";
@@ -34,10 +34,12 @@ async function EditExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/[ex
   if (gone.length > 0) {
     const payerLeft = gone.includes(e.paid_by);
     const who = payerLeft ? [e.paid_by] : gone;
-    const names = await formerNames(await createClient(), id, who);
+    const people = await formerPeople(await createClient(), id, gone);
+    const names = people.filter((p) => who.includes(p.id)).map((p) => p.name);
     left = {
       payer: payerLeft ? e.paid_by : null,
       who: names.length === who.length ? joinAnd(names) : undefined,
+      people: gone.map((uid) => ({ id: uid, name: people.find((p) => p.id === uid)?.name ?? "Former member" })),
       shares: Object.fromEntries(e.splits.map((s) => [s.user_id, s.share_cents])),
     };
   }

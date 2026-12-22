@@ -66,9 +66,9 @@ const NOT_SAVED = `<!doctype html><meta charset="utf-8"><meta name="viewport" co
 
 // A dead connection (2026-12-22, Brian's phone in airplane mode with a VPN on): requests don't fail, they never answer. Once
 // one has gone unanswered, or the page says it is offline, saved pages come almost at once instead of after 4 seconds.
-let deadUntil = 0;
+let deadUntil = 0, lastAnswer = 0;
 const dead = () => Date.now() < deadUntil;
-const mark = (isDead) => { deadUntil = isDead ? Date.now() + 60000 : 0; };
+const mark = (isDead) => { if (!isDead) lastAnswer = Date.now(); deadUntil = isDead ? Date.now() + 60000 : 0; };
 
 // A tap on a link inside the app asks for the page's data, not the page. No answer in time: say it failed, and Next opens
 // the page itself, which gets the saved copy below. Without this the tap did nothing at all.
@@ -76,10 +76,11 @@ async function data(req, u) {
   const early = req.headers.get("next-router-prefetch") !== null; // loading ahead: nobody is waiting for it
   const stop = new AbortController(); // a request left hanging would hold up the ones after it, once there is signal again
   let gaveUp = false;
+  const asked = Date.now(); // slow is not dead: another answer since then means the connection works
   const answer = fetch(req, { signal: stop.signal }).then((r) => { mark(false); return r; }, () => { if (!early && !gaveUp) mark(true); return null; });
   let got = await Promise.race([answer, after(dead() ? 600 : 4000)]);
   if (got === undefined && !dead() && !(await kept(u))) got = await Promise.race([answer, after(8000)]);
-  if (got === undefined) { gaveUp = true; stop.abort(); if (!early) mark(true); }
+  if (got === undefined) { gaveUp = true; stop.abort(); if (!early && lastAnswer < asked) mark(true); }
   return got || Response.error();
 }
 
@@ -100,9 +101,10 @@ self.addEventListener("message", (e) => {
   if (m.type === "down") mark(Boolean(m.down));
   if (m.type !== "keep") return;
   const u = new URL(m.url, location.origin), g = gen;
-  if (u.origin !== location.origin || SKIP.test(u.pathname)) return;
+  if (u.origin !== location.origin || SKIP.test(u.pathname)) { if (e.ports && e.ports[0]) e.ports[0].postMessage("done"); return; }
   e.waitUntil(fetch(keyOf(u), { credentials: "same-origin", redirect: "manual", headers: { accept: "text/html" } })
-    .then((r) => keep(u, r, g)).then(keepFiles).catch(() => {}));
+    .then((r) => keep(u, r, g)).then(keepFiles).catch(() => {})
+    .then(() => { if (e.ports && e.ports[0]) e.ports[0].postMessage("done"); })); // the page saves the next one then
 });
 
 self.addEventListener("fetch", (e) => {

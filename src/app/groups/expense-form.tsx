@@ -1,7 +1,7 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Announce } from "@/components/announce";
 import { TwoVersions } from "@/components/two-versions";
 import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
@@ -9,10 +9,10 @@ import { useSafeAction } from "@/components/use-safe-action";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
 import {
-  cantRepeatMessage, moneyLockedMessage, payerLeftMessage, readDetails, readExpense, sameMoney, type ExpenseDefaults, type ItemRow,
+  cantRepeatMessage, leftNotice, moneyLockedMessage, payerLeftMessage, queuedDefaults, readDetails, readExpense, sameMoney, type ExpenseDefaults, type ItemRow,
 } from "@/lib/expense-input";
 import { CURRENCIES, currencyLabel, formatMoney, parseAmount, shownCode, toDecimalString } from "@/lib/money";
-import { addToQueue, isOffline } from "@/lib/offline-queue";
+import { addToQueue, isOffline, readQueue, removeFromQueue, type QueuedExpense } from "@/lib/offline-queue";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 import type { ExpenseVersion } from "@/lib/save-expense";
 import { computeItemized, computeSplit, fillRemainder, SPLIT_TYPES, type SplitType } from "@/lib/splits";
@@ -20,7 +20,7 @@ import type { ExpenseFormState } from "./expense-actions";
 
 type Member = { id: string; name: string };
 // Someone in this expense left the group (H2, 2026-12-22): their stored payer and shares stay as they are.
-export type LeftInExpense = { payer: string | null; who?: string; shares: Record<string, number> };
+export type LeftInExpense = { payer: string | null; who?: string; people: Member[]; shares: Record<string, number> };
 
 const valueSuffix: Record<SplitType, string> = { equal: "", exact: "", percent: "%", shares: "share(s)", itemized: "" };
 const MAX_RECEIPT_BYTES = 4 * 1024 * 1024;
@@ -43,15 +43,7 @@ async function shrinkImage(file: File): Promise<File> {
   }
 }
 
-export function ExpenseForm({
-  action: saveAction,
-  expenseId,
-  members,
-  currentUserId,
-  defaults,
-  offline,
-  left,
-}: {
+type Props = {
   // saveExpense bound to (groupId, expenseId) in the Server Component. Binding a server action
   // inside a client component made no-JS error responses hang, so it's bound on the server.
   action: (prev: ExpenseFormState, formData: FormData) => Promise<ExpenseFormState>;
@@ -62,14 +54,36 @@ export function ExpenseForm({
   // Offline saving (Brian, 2026-12-20): which group, and the expense's updated_at when this edit form was opened
   offline: { groupId: string; base: string | null };
   left?: LeftInExpense;
-}) {
+};
+
+// "Edit" on an expense that couldn't be sent (T3 A, 2026-12-22) opens this form with #queued=<its id>: filled in with what
+// was typed. In the hash, so the page kept for offline is found too.
+const onHash = (fn: () => void) => { window.addEventListener("hashchange", fn); return () => window.removeEventListener("hashchange", fn); };
+export function ExpenseForm(props: Props) {
+  const id = useSyncExternalStore(onHash, () => /^#queued=(.+)$/.exec(window.location.hash)?.[1] ?? "", () => "");
+  const { expenseId, defaults, members, offline } = props;
+  const queued = useMemo(() => (id ? readQueue().find((x) => x.id === id && x.groupId === offline.groupId && x.expenseId === expenseId) : undefined), [id, expenseId, offline.groupId]);
+  const filled = useMemo(() => (queued ? queuedDefaults(queued.entries, defaults, members.map((m) => m.id)) : defaults), [queued, defaults, members]);
+  return <Form key={queued?.id ?? ""} {...props} defaults={filled} queued={queued} />;
+}
+
+function Form({
+  action: saveAction,
+  expenseId,
+  members,
+  currentUserId,
+  defaults,
+  offline,
+  left,
+  queued,
+}: Props & { queued?: QueuedExpense }) {
   const router = useRouter();
   const ids = useMemo(() => members.map((m) => m.id), [members]);
   // The version this form was opened with. Kept from the first render: a refresh of the page behind it must not make an
   // older form look up to date (H9, 2026-12-22).
-  const [base, setBase] = useState(offline.base);
+  const [base, setBase] = useState(queued?.base ?? offline.base);
   // A new expense's own id, so the same one sent twice (a lost answer, a second tap) is stored once (H5).
-  const newId = useRef("");
+  const newId = useRef(queued && !expenseId ? queued.id : "");
   const [lastSent, setLastSent] = useState<{ formData: FormData; at: number } | null>(null); // for the two-version sheet
   const [kept, setKept] = useState(false);
   const [putOff, setPutOff] = useState<ExpenseVersion | null>(null);
@@ -121,6 +135,7 @@ export function ExpenseForm({
       if (error) setAnswer({ state: { error } });
       return true;
     },
+    onDone: () => { if (queued) removeFromQueue(queued.id); }, // the corrected one is saved: the one kept on the phone goes
   });
   const save = (formData: FormData) => {
     setLastSent({ formData, at: Date.now() });
@@ -226,6 +241,7 @@ export function ExpenseForm({
   const shareOf = (id: string) => (stored ? (stored[id] ?? 0) : preview.ok ? (preview.shares.find((s) => s.user_id === id)?.share_cents ?? 0) : null);
   const splitError = !stored && (amount > 0 || itemized) && !preview.ok ? preview.error : "";
 
+  const locked = left ? "opacity-60" : "";
   const fillEvenly = () => {
     if (splitType === "percent") {
       const base = Math.floor(10000 / ids.length);
@@ -246,12 +262,19 @@ export function ExpenseForm({
   return (
     <form action={action} onSubmit={submit} className="space-y-4">
       {base && <input type="hidden" name="base" value={base} />}
+      {left && (
+        <p className="rounded-xl border border-amber-300 bg-amber-50 px-4 py-3 text-sm text-amber-900" data-left-notice>
+          <b>{leftNotice(Boolean(left.payer), left.who)[0]}</b> {leftNotice(Boolean(left.payer), left.who)[1]}
+        </p>
+      )}
       <Card className="space-y-4">
         <div>
           <Label htmlFor="description">Description</Label>
           <Input id="description" name="description" defaultValue={defaults.description} placeholder="e.g. Groceries" maxLength={120} required />
         </div>
-        <div className="grid grid-cols-[1fr_auto] gap-3">
+        {/* T2 A: locked when someone in it left. inert, not disabled: a disabled box isn't sent with the form, and the
+            server compares the amount, payer and split with what is stored. */}
+        <div className={`grid grid-cols-[1fr_auto] gap-3 ${locked}`} inert={Boolean(left)}>
           <div>
             <Label htmlFor="amount">Amount{itemized && " (from items)"}</Label>
             {itemized ? (
@@ -280,7 +303,7 @@ export function ExpenseForm({
             </Select>
           </div>
         </div>
-        <div>
+        <div className={locked} inert={Boolean(left)}>
           <Label htmlFor="paid_by">Paid by</Label>
           <Select id="paid_by" name="paid_by" value={paidBy} onChange={(e) => setPaidBy(e.target.value)}>
             {left?.payer && <option value={left.payer}>{left.who ?? "Former member"}</option>}
@@ -291,7 +314,7 @@ export function ExpenseForm({
         </div>
       </Card>
 
-      <Card className="space-y-3">
+      <Card className="space-y-3"><div className={`space-y-3 ${locked}`} inert={Boolean(left)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Split</h2>
           {(splitType === "percent" || splitType === "shares") && (
@@ -438,9 +461,17 @@ export function ExpenseForm({
               </li>
             );
           })}
+          {left?.people.map((p) => (
+            <li key={p.id} className="flex items-center gap-3 py-2.5">
+              {splitType === "equal" && <input type="checkbox" checked={Boolean(left.shares[p.id])} readOnly aria-label={p.name} className="h-5 w-5 accent-brand-500" />}
+              <Avatar name={p.name} id={p.id} />
+              <span className="min-w-0 flex-1 break-words leading-snug">{p.name} (left)</span>
+              <span className="w-20 shrink-0 text-right text-sm tabular-nums text-gray-800">{formatMoney(left.shares[p.id] ?? 0, currency)}</span>
+            </li>
+          ))}
         </ul>
         {splitError && <p className="text-sm text-owe">{splitError}</p>}
-      </Card>
+      </div></Card>
 
       {/* Second look point 2: Category, Date, Repeat, Notes and Receipt fold into one section, so the usual expense is
           Description, Amount, Paid by, Split and the button. Closed, its fields still go with the form. */}
@@ -538,7 +569,7 @@ export function ExpenseForm({
           onLater={() => setPutOff(clash)}
         />
       )}
-      <Button type="submit" disabled={pending || kept} className="w-full py-3 text-base">
+      <Button type="submit" disabled={pending || kept || Boolean(left?.payer)} className="w-full py-3 text-base">
         {pending || kept ? "Saving…" : expenseId ? "Save changes" : "Add expense"}
       </Button>
     </form>

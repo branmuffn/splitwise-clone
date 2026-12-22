@@ -6,10 +6,11 @@ import {
   cantRepeatMessage, editDefaults, moneyLockedMessage, payerLeftMessage, readDetails, readExpense, sameMoney, type ExpenseInput, type StoredExpense,
 } from "./expense-input.ts";
 import { joinAnd } from "./remind.ts";
+import { versionDiff, type VersionDiff } from "./version-diff.ts";
 
 export type Db = SupabaseClient<Database>;
 // What the two-version sheet shows of the saved one.
-export type ExpenseVersion = { description: string; amount_cents: number; currency: string; split_type: string; updated_at: string; paid_by: string };
+export type ExpenseVersion = { description: string; amount_cents: number; currency: string; split_type: string; updated_at: string; paid_by: string; diff?: VersionDiff };
 export type SaveResult =
   | { savedId: string }
   | { error: string }
@@ -48,10 +49,11 @@ function already(e: StoredExpense, x: ExpenseInput): boolean {
 }
 
 // Names of people who left, for messages. Needs former_members() (migration 20261222100000); "Someone…" until it's there.
-export async function formerNames(db: Db, groupId: string, ids: string[]): Promise<string[]> {
+export async function formerPeople(db: Db, groupId: string, ids: string[]): Promise<{ id: string; name: string }[]> {
   const { data } = await db.rpc("former_members", { gid: groupId });
-  return (data ?? []).filter((p) => ids.includes(p.id)).map((p) => p.name);
+  return (data ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
 }
+const formerNames = async (db: Db, groupId: string, ids: string[]) => (await formerPeople(db, groupId, ids)).map((p) => p.name);
 
 export async function saveExpenseCore(
   db: Db,
@@ -67,12 +69,16 @@ export async function saveExpenseCore(
   const me = claims?.claims?.sub;
   if (!me || (opts.userId && opts.userId !== me)) return { later: true };
 
-  const { data: rows, error: membersError } = await db.from("group_members").select("user_id").eq("group_id", groupId).order("joined_at").order("user_id");
+  const { data: rows, error: membersError } = await db.from("group_members").select("user_id, profiles(display_name)").eq("group_id", groupId).order("joined_at").order("user_id");
   if (membersError) return isTemporary(membersError) ? { later: true } : { error: membersError.message };
   const memberIds = (rows ?? []).map((m) => m.user_id);
   if (memberIds.length === 0) return { error: "You're not a member of this group." };
 
   const input = readExpense(get, fields.keys(), memberIds, now);
+  const names = new Map((rows ?? []).map((m) => [m.user_id, m.profiles?.display_name]));
+  const clash = (e: StoredExpense): SaveResult => ({
+    conflict: { ...version(e), ...(input.ok ? { diff: versionDiff(e, input.expense, me, (id) => names.get(id) || undefined) } : {}) },
+  });
   let stored: StoredExpense | null = null;
   if (expenseId) {
     const r = await readStored(db, groupId, expenseId);
@@ -83,7 +89,7 @@ export async function saveExpenseCore(
     if (!opts.base) return { error: "This page is from before an update. Reload it, then make your change again." };
     if (new Date(stored.updated_at).getTime() !== new Date(opts.base).getTime()) {
       if (input.ok && already(stored, input.expense)) return { savedId: expenseId };
-      return { conflict: version(stored) };
+      return clash(stored);
     }
 
     // H2: someone in it left. Their share (or what they paid) stays; only the parts that aren't money can change.
@@ -116,17 +122,17 @@ export async function saveExpenseCore(
   // The database without migration 20261222100000 doesn't know the last two yet.
   if (error?.code === "PGRST202") ({ data: savedId, error } = await db.rpc("save_expense", args));
   if (error) {
-    if (expenseId && (error.code === "ST409" || /Expense not found/.test(error.message))) return changedMeanwhile(db, groupId, expenseId);
+    if (expenseId && (error.code === "ST409" || /Expense not found/.test(error.message))) return changedMeanwhile(db, groupId, expenseId, clash);
     if (isTemporary(error)) return { later: true };
     return { error: error.code === "42501" ? "Everyone in the split must be a group member." : error.message };
   }
   return { savedId: String(savedId) };
 }
 
-async function changedMeanwhile(db: Db, groupId: string, expenseId: string): Promise<SaveResult> {
+async function changedMeanwhile(db: Db, groupId: string, expenseId: string, clash = (e: StoredExpense): SaveResult => ({ conflict: version(e) })): Promise<SaveResult> {
   const r = await readStored(db, groupId, expenseId);
   if ("failed" in r) return { later: true };
-  return r.stored ? { conflict: version(r.stored) } : { gone: true };
+  return r.stored ? clash(r.stored) : { gone: true };
 }
 
 async function saveDetailsOnly(

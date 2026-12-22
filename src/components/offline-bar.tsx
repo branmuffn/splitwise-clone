@@ -3,9 +3,9 @@
 import { unstable_isUnrecognizedActionError, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { replayExpense } from "@/app/groups/expense-actions";
-import { hasKeptCopy, keepNearby, keepPage, keptSince, nowFresh } from "@/lib/kept-pages";
+import { hasKeptCopy, keepPage, keptSince, markChanged, nowFresh, saveAhead } from "@/lib/kept-pages";
 import { isNetworkError } from "@/lib/net-errors";
-import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
+import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, SEND_EVENT, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
 import type { ExpenseVersion } from "@/lib/save-expense";
 import { TwoVersions, when } from "./two-versions";
 
@@ -30,6 +30,7 @@ const send = (x: QueuedExpense, base = x.base) => replayExpense(x.groupId, x.exp
 export function OfflineBar() {
   const router = useRouter();
   const [down, setDownState] = useState(false);
+  const [slow, setSlowState] = useState(false); // T4 A: a kept copy while the phone is online: the site is only slow
   const [back, setBack] = useState(false);
   const [sent, setSent] = useState(0);
   const [folded, setFolded] = useState(false);
@@ -42,6 +43,10 @@ export function OfflineBar() {
   const asked = useRef(false), typed = useRef(false);
   const later = useRef(new Map<string, number>()); // clashes put off with a tap outside: asked again after 10 min
 
+  const setSlow = useCallback((v: boolean) => {
+    (window as unknown as { __stSlow?: boolean }).__stSlow = v; // the dot beside the group says Updating… (live-refresh.tsx)
+    setSlowState(v);
+  }, []);
   const setDown = useCallback((v: boolean) => {
     (window as unknown as { __stOffline?: boolean }).__stOffline = v;
     window.dispatchEvent(new Event(OFFLINE_EVENT));
@@ -58,7 +63,7 @@ export function OfflineBar() {
   // The answer for one item. true: this item is done with.
   const settle = useCallback((item: QueuedExpense, r: Awaited<ReturnType<typeof replayExpense>>): boolean => {
     const what = `“${item.summary.description}”`;
-    if ("ok" in r) { removeFromQueue(item.id); return true; }
+    if ("ok" in r) { removeFromQueue(item.id); markChanged(`/groups/${item.groupId}`); return true; }
     if ("conflict" in r) setClash({ item, theirs: r.conflict });
     else if ("gone" in r) { removeFromQueue(item.id); setNote(`${what} was deleted by someone else, so your change wasn't saved.`); }
     else if ("error" in r) { updateQueued(item.id, { error: r.error }); setNote(`${what} wasn't sent: ${r.error}`); }
@@ -127,9 +132,9 @@ export function OfflineBar() {
     // HEAD: the kept copy (public/sw.js) only answers GET, so this always reaches the site
     const c = new AbortController(), t = setTimeout(() => c.abort(), 6000);
     fetch("/manifest.webmanifest", { method: "HEAD", cache: "no-store", signal: c.signal })
-      .then((r) => (r.ok ? reached() : setDown(true)), () => setDown(true))
+      .then((r) => (r.ok ? reached() : (setSlow(false), setDown(true))), () => { setSlow(false); setDown(true); })
       .finally(() => clearTimeout(t));
-  }, [setDown, reached]);
+  }, [setDown, setSlow, reached]);
 
   useEffect(() => {
     // eslint-disable-next-line react-hooks/set-state-in-effect -- reads this phone's saved choice (not known on the server)
@@ -138,19 +143,21 @@ export function OfflineBar() {
     sync();
     const kept = keptSince();
     setSavedAt(kept ?? Date.now()); // a kept copy: when it was kept. Otherwise this page just came from the site
-    const off = () => setDown(true), typing = () => { typed.current = true; };
+    const off = () => { setSlow(false); setDown(true); }, typing = () => { typed.current = true; };
     window.addEventListener("offline", off);
     window.addEventListener("online", probe);
     window.addEventListener("input", typing);
     window.addEventListener(QUEUE_EVENT, sync);
     window.addEventListener("storage", sync);
+    window.addEventListener(SEND_EVENT, flush);
+    setSlow(kept !== null && navigator.onLine);
     if (kept !== null || !navigator.onLine) setDown(true);
     if (navigator.onLine) probe();
     const every = setInterval(() => { if (downRef.current) probe(); else flush(); }, 20000);
     // keep pages on this phone (not on local test servers unless the address had ?sw=1 once)
     try { if (/[?&]sw=1/.test(location.search)) localStorage.setItem("st-sw", "1"); } catch {}
     const allow = !local() || (() => { try { return localStorage.getItem("st-sw") === "1"; } catch { return false; } })();
-    let keep: ReturnType<typeof setTimeout> | undefined, near: ReturnType<typeof setTimeout> | undefined, stopNear = () => {};
+    let keep: ReturnType<typeof setTimeout> | undefined, near: ReturnType<typeof setTimeout> | undefined;
     if ("serviceWorker" in navigator && allow) {
       // A page load is kept by the service worker itself. A tap inside the app isn't one (and on the very first visit the
       // worker wasn't there yet), so ask for it once the person has stayed a moment.
@@ -158,7 +165,7 @@ export function OfflineBar() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
       if (!alreadyKept) keep = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current) keepPage(location.pathname + location.search); }); }, 1500);
     }
-    if ("serviceWorker" in navigator && allow) near = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current && kept === null) stopNear = keepNearby(location.pathname); }); }, 2000);
+    if ("serviceWorker" in navigator && allow) near = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current && kept === null) saveAhead(() => Boolean((window as unknown as { __stOffline?: boolean }).__stOffline)); }); }, 2500);
     moved = true;
     return () => {
       window.removeEventListener("offline", off);
@@ -166,10 +173,11 @@ export function OfflineBar() {
       window.removeEventListener("input", typing);
       window.removeEventListener(QUEUE_EVENT, sync);
       window.removeEventListener("storage", sync);
+      window.removeEventListener(SEND_EVENT, flush);
       clearInterval(every);
-      clearTimeout(keep); clearTimeout(near); stopNear();
+      clearTimeout(keep); clearTimeout(near);
     };
-  }, [probe, setDown, flush]);
+  }, [probe, setDown, setSlow, flush]);
 
   const pick = async (mine: boolean) => {
     if (!clash) return;
@@ -199,14 +207,16 @@ export function OfflineBar() {
           type="button"
           onClick={toggle}
           aria-expanded={!folded}
-          title={folded ? "Offline. Tap for details" : "Tap to make this smaller"}
+          title={folded ? `${slow ? "Slow connection" : "Offline"}. Tap for details` : "Tap to make this smaller"}
           data-offline-strip
           className={`flex w-full items-center gap-2 border-b-2 border-amber-400 bg-amber-50 text-left font-semibold text-amber-900 ${folded ? "min-h-[22px] py-0.5 text-xs" : "py-2 text-sm"}`}
         >
           <span className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4">
             <span className="min-w-0 flex-1">
               {folded
-                ? <>📴 Offline{waiting ? ` · ${waiting} waiting` : ""}</>
+                ? <>{slow ? "⏳ Slow connection" : "📴 Offline"}{waiting ? ` · ${waiting} waiting` : ""}</>
+                : slow
+                ? <>⏳ Slow connection. Showing your copy{savedAt ? ` from ${when(savedAt)}` : ""} until the new one arrives.</>
                 : <>📴 Offline · {savedAt ? `Showing what was saved ${when(savedAt)}` : "Showing the copy saved on this phone"}.
                     {waiting ? ` ${waiting} ${waiting === 1 ? "change waits" : "changes wait"} to send.` : " New expenses are kept and sent later."}</>}
             </span>

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
+import { HomeTabs } from "@/components/home-tabs";
 import { OwedLines } from "@/components/owed-lines";
 import { PageShell } from "@/components/page-shell";
 import { SafeForm } from "@/components/safe-form";
@@ -46,7 +47,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
     getRates(),
   ]);
   // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
-  const tab = sp.tab === "friends" ? "friends" : "groups";
   const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses ?? [], payments ?? [], user.defaultCurrency);
 
   const perGroup = new Map(
@@ -136,30 +136,16 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
           </Card>
 
           <section>
-            <h2 className="sr-only">{tab === "friends" ? "Your friends" : "Your groups"}</h2>
-            <nav aria-label="Groups or friends" className="mb-3 flex gap-1.5 rounded-xl bg-gray-100 p-1">
-              {([
-                ["groups", "/", `Groups (${groups?.length ?? 0})`],
-                ["friends", "/?tab=friends", `Friends (${friends.length})`],
-              ] as const).map(([key, href, label]) => (
-                <Link
-                  key={key}
-                  href={href}
-                  aria-current={tab === key ? "page" : undefined}
-                  className={`flex-1 rounded-lg px-3 py-2.5 text-center font-semibold transition ${tab === key ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"}`}
-                >
-                  {label}
-                </Link>
-              ))}
-            </nav>
-            {tab === "friends" ? (
-              <FriendList friends={friends} />
-            ) : (
+            <HomeTabs
+              groupsLabel={`Groups (${groups?.length ?? 0})`}
+              friendsLabel={`Friends (${friends.length})`}
+              friends={<FriendList friends={friends} />}
+              groups={
               <Card className="divide-y divide-gray-100 p-0">
-                {(groups ?? []).map((g) => {
+                {(groups ?? []).map((g, i) => {
                   const lines = perGroup.get(g.id) ?? [];
                   return (
-                    <Link key={g.id} href={`/groups/${g.id}`} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+                    <Link key={g.id} href={`/groups/${g.id}`} prefetch={i < 6 || undefined} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
                       <span className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
                           {g.name.charAt(0).toUpperCase()}
@@ -185,7 +171,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
                   );
                 })}
               </Card>
-            )}
+              }
+            />
           </section>
 
           <div className="grid gap-4 sm:grid-cols-2">

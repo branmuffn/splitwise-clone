@@ -1,12 +1,12 @@
 "use server";
 
-import { redirect } from "next/navigation";
 import { notOwedAnymore } from "@/lib/balances";
 import { dateError } from "@/lib/dates";
 import { tryLoadGroup } from "@/lib/group-data";
 import { createClient } from "@/lib/supabase/server";
 import { decimalsHint, isCurrency, parseAmount, shownCode } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
+import { go } from "@/lib/go";
 
 export async function recordPayment(groupId: string, _prev: FormState, formData: FormData): Promise<FormState> {
   const get = (k: string) => String(formData.get(k) ?? "").trim();
@@ -65,7 +65,7 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
   if (error) {
     return { error: error.code === "42501" ? "Both people must be members of this group." : error.message };
   }
-  redirect(`/groups/${groupId}?paid=1`);
+  go(`/groups/${groupId}?paid=1`);
 }
 
 export async function deletePayment(groupId: string, paymentId: string): Promise<FormState> {
@@ -73,5 +73,5 @@ export async function deletePayment(groupId: string, paymentId: string): Promise
   const { data, error } = await supabase.from("payments").delete().eq("id", paymentId).eq("group_id", groupId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Payment not found." };
-  redirect(`/groups/${groupId}?deleted=payment`);
+  go(`/groups/${groupId}?deleted=payment`);
 }

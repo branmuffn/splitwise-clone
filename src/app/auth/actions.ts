@@ -1,10 +1,10 @@
 "use server";
 
 import { headers } from "next/headers";
-import { redirect } from "next/navigation";
 import { createDemoAccount } from "@/lib/demo";
 import { parseName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
+import { go } from "@/lib/go";
 
 export type FormState = { error?: string; message?: string } | undefined;
 
@@ -34,7 +34,7 @@ export async function signUp(_prev: FormState, formData: FormData): Promise<Form
   if (!data.session) {
     return { message: "Check your email for a confirmation link, then sign in." };
   }
-  redirect("/");
+  go("/");
 }
 
 export async function signIn(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -44,13 +44,13 @@ export async function signIn(_prev: FormState, formData: FormData): Promise<Form
   const supabase = await createClient();
   const { error } = await supabase.auth.signInWithPassword({ email, password });
   if (error) return { error: error.message };
-  redirect("/");
+  go("/");
 }
 
 export async function signOut(formData?: FormData) {
   const supabase = await createClient();
   await supabase.auth.signOut();
-  redirect(formData?.get("next") === "/signup" ? "/signup" : "/login");
+  go(formData?.get("next") === "/signup" ? "/signup" : "/login");
 }
 
 export async function requestPasswordReset(_prev: FormState, formData: FormData): Promise<FormState> {
@@ -78,10 +78,10 @@ export async function startDemo(): Promise<FormState> {
     console.error("Demo setup failed:", e);
     // If the demo user was created but seeding failed part-way, they're still signed in.
     const { data } = await supabase.auth.getClaims();
-    if (data?.claims?.sub) redirect("/");
+    if (data?.claims?.sub) go("/");
     return { error: "The demo couldn't be set up right now. Please try again in a minute." };
   }
-  redirect(`/groups/${tripId}?demo=1`);
+  go(`/groups/${tripId}?demo=1`);
 }
 
 // "Start now": a name-only account (Supabase anonymous sign-in). No email or password; it lives in this browser
@@ -92,5 +92,5 @@ export async function startNameOnly(_prev: FormState, formData: FormData): Promi
   const supabase = await createClient();
   const { error } = await supabase.auth.signInAnonymously({ options: { data: { display_name: name } } });
   if (error) return { error: error.message };
-  redirect("/?welcome=1");
+  go("/?welcome=1");
 }

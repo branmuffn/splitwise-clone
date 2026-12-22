@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ButtonLink, Card, Logo } from "@/components/ui";
+import { isDemoEmail } from "@/lib/demo";
 import { isJoinCode } from "@/lib/join-code";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 import { joinByInvite } from "../actions";
@@ -66,7 +67,7 @@ export default async function JoinPage({ params }: PageProps<"/join/[code]">) {
                   {group && <p className="text-sm text-gray-500">{group.members} {group.members === 1 ? "member" : "members"}</p>}
                 </div>
               </div>
-              <JoinForm action={joinByInvite.bind(null, code)} signedInAs={user?.displayName ?? null} standins={standins} />
+              <JoinForm action={joinByInvite.bind(null, code)} signedInAs={user?.displayName ?? null} demo={isDemoEmail(user?.email ?? "")} standins={standins} />
             </>
           )}
         </Card>
