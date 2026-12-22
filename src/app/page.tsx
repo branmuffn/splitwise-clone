@@ -8,6 +8,7 @@ import { SafeForm } from "@/components/safe-form";
 import { Avatar, Card, FormMessage } from "@/components/ui";
 import { computeBalances, netFor } from "@/lib/balances";
 import { convertMinor } from "@/lib/convert";
+import { everyRow } from "@/lib/every-row";
 import { buildFriends, MEMBER_SELECT } from "@/lib/friend-data";
 import type { Friend } from "@/lib/friends";
 import { formatMoney, shownCode } from "@/lib/money";
@@ -39,23 +40,23 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   // Add any recurring expenses that have come due before computing balances.
   const { data: myGroups } = await supabase.from("group_members").select("group_id").eq("user_id", user.id);
   await Promise.all((myGroups ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.group_id })));
-  const [{ data: groups }, { data: expenses }, { data: payments }, { data: memberRows }, rates] = await Promise.all([
+  const [{ data: groups }, expenses, payments, { data: memberRows }, rates] = await Promise.all([
     supabase.from("groups").select("id, name, simplify_debts, join_code, group_members(count)").order("created_at", { ascending: false }),
-    supabase.from("expenses").select("group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)"),
-    supabase.from("payments").select("group_id, from_user, to_user, amount_cents, currency"),
+    everyRow((from, to) => supabase.from("expenses").select("id, group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").order("id").range(from, to)),
+    everyRow((from, to) => supabase.from("payments").select("id, group_id, from_user, to_user, amount_cents, currency").order("id").range(from, to)),
     supabase.from("group_members").select(MEMBER_SELECT).order("joined_at"),
     getRates(),
   ]);
   // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
-  const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses ?? [], payments ?? [], user.defaultCurrency);
+  const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses, payments, user.defaultCurrency);
 
   const perGroup = new Map(
     (groups ?? []).map((g) => [
       g.id,
       netFor(
         computeBalances(
-          (expenses ?? []).filter((e) => e.group_id === g.id).map((e) => ({ ...e, splits: e.expense_splits })),
-          (payments ?? []).filter((p) => p.group_id === g.id),
+          expenses.filter((e) => e.group_id === g.id).map((e) => ({ ...e, splits: e.expense_splits })),
+          payments.filter((p) => p.group_id === g.id),
         ),
         user.id,
       ),

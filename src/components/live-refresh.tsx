@@ -2,10 +2,9 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { liveTables } from "@/lib/live-tables";
 import { OFFLINE_EVENT } from "@/lib/offline-queue";
 import { Announce } from "./announce";
-
-const TABLES = ["expenses", "expense_splits", "payments", "group_members", "expense_comments", "groups"] as const;
 
 function onOfflineChange(changed: () => void) {
   window.addEventListener(OFFLINE_EVENT, changed);
@@ -41,10 +40,7 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
       if (cancelled) return;
       if (data.session) supabase.realtime.setAuth(data.session.access_token);
       let channel = supabase.channel(`group-${groupId}`);
-      for (const table of TABLES) {
-        const filter = table === "groups" ? `id=eq.${groupId}` : `group_id=eq.${groupId}`;
-        channel = channel.on("postgres_changes", { event: "*", schema: "public", table, filter }, refresh);
-      }
+      for (const what of liveTables(groupId)) channel = channel.on("postgres_changes", what as { event: "*"; schema: string; table: string }, refresh);
       stop = () => { supabase.removeChannel(channel); };
       channel.subscribe((s) => setStatus(s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "offline" : "connecting"));
     };

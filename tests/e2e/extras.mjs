@@ -1,6 +1,7 @@
 // End-to-end test for the v3 features, submitting real forms as several users.
 import { Browser, SITE, check, email, failureCount, isNotFound, linkTo, memberIds, run, step } from "./helpers.mjs";
 import { createClient } from "@supabase/supabase-js";
+import { liveTables } from "../../src/lib/live-tables.ts";
 
 const SB_URL = "https://tvtlsgeenqftstbqhotv.supabase.co";
 const SB_KEY = "sb_publishable_r9Cpzr6yf_ssyh64rVCmMw_yZ3Cjizt";
@@ -195,6 +196,12 @@ await step("email reminder", async () => {
 });
 
 await step("live updates (Supabase Realtime)", async () => {
+  const bobDeletes = async (id) => {
+    const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
+    await sb.auth.signInWithPassword({ email: email("bob"), password: "testpass123" });
+    const { data } = await sb.from("expenses").delete().eq("id", id).select("id");
+    if (data?.length !== 1) throw new Error("not deleted");
+  };
   const listen = async (who, label) => {
     const sb = createClient(SB_URL, SB_KEY, { auth: { persistSession: false } });
     const { error } = await sb.auth.signInWithPassword({ email: email(who), password: "testpass123" });
@@ -204,9 +211,8 @@ await step("live updates (Supabase Realtime)", async () => {
     // Wait for the server's "Subscribed to PostgreSQL" confirmation, which arrives after SUBSCRIBED.
     let ready;
     const pgReady = new Promise((res) => (ready = res));
-    const ch = sb.channel(`t-${label}`)
-      .on("system", {}, (p) => p.extension === "postgres_changes" && p.status === "ok" && ready())
-      .on("postgres_changes", { event: "*", schema: "public", table: "expenses", filter: `group_id=eq.${gid}` }, (p) => events.push(p));
+    const ch = sb.channel(`t-${label}`).on("system", {}, (p) => p.extension === "postgres_changes" && p.status === "ok" && ready());
+    for (const what of liveTables(gid)) if (what.table === "expenses") ch.on("postgres_changes", what, (p) => events.push(p)); // as the page listens
     await new Promise((res, rej) => { ch.subscribe((s) => (s === "SUBSCRIBED" ? res() : s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? rej(new Error(s)) : null)); setTimeout(() => rej(new Error("subscribe timeout")), 15000); });
     await Promise.race([pgReady, new Promise((x) => setTimeout(x, 10000))]);
     return { sb, events };
@@ -217,6 +223,12 @@ await step("live updates (Supabase Realtime)", async () => {
   for (let i = 0; i < 20 && !alice.events.some((e) => e.new?.description === "Live coffee"); i++) await new Promise((x) => setTimeout(x, 500));
   check("member receives the change live", alice.events.some((e) => e.eventType === "INSERT" && e.new?.description === "Live coffee"), `${alice.events.length} events`);
   check("non-member receives nothing", carol.events.length === 0, `${carol.events.length} events`);
+  // A deletion reaches the others too; its message holds only the row's id (2026-12-22: nobody was told, old balances stayed).
+  const gone = (await alice.sb.from("expenses").select("id").eq("group_id", gid).eq("description", "Live coffee").single()).data.id;
+  await bobDeletes(gone);
+  for (let i = 0; i < 20 && !alice.events.some((e) => e.eventType === "DELETE" && e.old?.id === gone); i++) await new Promise((x) => setTimeout(x, 500));
+  check("member hears a deletion live", alice.events.some((e) => e.eventType === "DELETE" && e.old?.id === gone), `${alice.events.length} events`);
+  check("a deletion's message holds only the id", alice.events.filter((e) => e.eventType === "DELETE").every((e) => Object.keys(e.old).join() === "id"));
   await alice.sb.removeAllChannels();
   await carol.sb.removeAllChannels();
   r = await A.get(g);

@@ -1,4 +1,5 @@
 import type { ExpenseInput, PaymentInput } from "@/lib/balances";
+import { everyRow } from "@/lib/every-row";
 import { friendBalances, type FriendGroupInput } from "@/lib/friends";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
@@ -44,11 +45,11 @@ export async function loadFriends() {
   const ids = (mine ?? []).map((g) => g.group_id);
   // Add any recurring expenses that have come due, as the group pages do.
   await Promise.all(ids.map((gid) => supabase.rpc("materialize_recurring", { gid })));
-  const [{ data: groups }, { data: members }, { data: expenses }, { data: payments }] = await Promise.all([
+  const [{ data: groups }, { data: members }, expenses, payments] = await Promise.all([
     supabase.from("groups").select("id, name, simplify_debts, join_code").in("id", ids),
     supabase.from("group_members").select(MEMBER_SELECT).in("group_id", ids).order("joined_at"),
-    supabase.from("expenses").select("group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").in("group_id", ids),
-    supabase.from("payments").select("group_id, from_user, to_user, amount_cents, currency").in("group_id", ids),
+    everyRow((from, to) => supabase.from("expenses").select("id, group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").in("group_id", ids).order("id").range(from, to)),
+    everyRow((from, to) => supabase.from("payments").select("id, group_id, from_user, to_user, amount_cents, currency").in("group_id", ids).order("id").range(from, to)),
   ]);
-  return { user, friends: buildFriends(user.id, groups ?? [], members ?? [], expenses ?? [], payments ?? [], user.defaultCurrency) };
+  return { user, friends: buildFriends(user.id, groups ?? [], members ?? [], expenses, payments, user.defaultCurrency) };
 }

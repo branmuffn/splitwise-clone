@@ -1,5 +1,6 @@
 import { notFound } from "next/navigation";
 import { computeBalances, groupTransfers, type ExpenseInput } from "@/lib/balances";
+import { everyRow } from "@/lib/every-row";
 import { allocate } from "@/lib/splits";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
@@ -23,7 +24,7 @@ export async function tryLoadGroup(groupId: string) {
   // Create any recurring expenses that have come due (no-op for non-members).
   await supabase.rpc("materialize_recurring", { gid: groupId });
 
-  const [{ data: group }, { data: memberRows }, { data: expenseRows }, { data: payments }] = await Promise.all([
+  const [{ data: group }, { data: memberRows }, expenseRows, payments] = await Promise.all([
     supabase.from("groups").select("*").eq("id", groupId).maybeSingle(),
     supabase
       .from("group_members")
@@ -31,18 +32,22 @@ export async function tryLoadGroup(groupId: string) {
       .eq("group_id", groupId)
       .order("joined_at")
       .order("user_id"),
-    supabase
+    everyRow((from, to) => supabase
       .from("expenses")
       .select("*, expense_splits(user_id, share_cents), expense_comments(count)")
       .eq("group_id", groupId)
       .order("expense_date", { ascending: false })
-      .order("created_at", { ascending: false }),
-    supabase
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to)),
+    everyRow((from, to) => supabase
       .from("payments")
       .select("*")
       .eq("group_id", groupId)
       .order("paid_on", { ascending: false })
-      .order("created_at", { ascending: false }),
+      .order("created_at", { ascending: false })
+      .order("id")
+      .range(from, to)),
   ]);
   if (!group) return null;
 
@@ -55,7 +60,7 @@ export async function tryLoadGroup(groupId: string) {
   }));
   const memberIds = members.map((m) => m.id);
 
-  const expenses = (expenseRows ?? []).map(({ expense_splits, expense_comments, ...e }) => ({
+  const expenses = expenseRows.map(({ expense_splits, expense_comments, ...e }) => ({
     ...e,
     commentCount: expense_comments[0]?.count ?? 0,
     // Expenses saved by the old app have no splits yet: treat as equal among current members.
@@ -66,13 +71,13 @@ export async function tryLoadGroup(groupId: string) {
   }));
 
   const inputs: ExpenseInput[] = expenses;
-  const balances = computeBalances(inputs, payments ?? []);
-  const transfers = groupTransfers(group.simplify_debts, inputs, payments ?? [], memberIds);
+  const balances = computeBalances(inputs, payments);
+  const transfers = groupTransfers(group.simplify_debts, inputs, payments, memberIds);
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Former member";
   const youOr = (id: string) => (id === user.id ? "You" : nameOf(id));
 
-  return { user, group, members, expenses, payments: payments ?? [], balances, transfers, nameOf, youOr };
+  return { user, group, members, expenses, payments, balances, transfers, nameOf, youOr };
 }
 
 export type GroupData = NonNullable<Awaited<ReturnType<typeof tryLoadGroup>>>;

@@ -25,12 +25,16 @@ const after = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const NOTICES = ["paid", "deleted", "joined", "claimed", "added", "demo", "welcome", "left", "saved", "stopped", "receipt", "password"];
 function keyOf(u) { const k = new URL(u); for (const n of NOTICES) k.searchParams.delete(n); return k.pathname + k.search; }
 const isPage = (r) => r && r.ok && (r.headers.get("content-type") || "").includes("text/html");
+// A page whose data failed to load still answers "200", with an error card inside: React marks it with an error code. The
+// good copy from before stays (2026-12-22). Codes that start with NEXT_ aren't failures (not found, sent elsewhere).
+const failed = (body) => /\$RX\("[^"]*","(?!NEXT_)[^"]+"|data-dgst="(?!NEXT_)[^"]+"/.test(body);
 let gen = 0; // goes up when the kept pages are deleted, so an answer still on its way isn't kept afterwards
 function forget() { gen++; return caches.delete(PAGES); }
 
 async function keep(u, r, g) {
   if (!isPage(r)) return;
   const body = await r.text(), h = new Headers(r.headers);
+  if (failed(body)) return;
   h.delete("content-encoding"); h.delete("content-length"); h.set("x-st-saved", String(Date.now()));
   if (g !== gen) return;
   await (await caches.open(PAGES)).put(keyOf(u), new Response(body, { headers: h }));
