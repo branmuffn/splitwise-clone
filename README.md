@@ -25,7 +25,7 @@ Pushing to `main` on GitHub deploys to production automatically.
 - **Accounts**: email + password sign up / sign in / sign out, forgot-password email, change password,
   editable display name and default currency.
 - **Groups**: create (auto 6-character join code) or join by code; rename, set a default currency,
-  regenerate the code, remove settled members, leave (must be settled), delete (creator only).
+  regenerate the code, remove settled members (the invite code changes too), leave (must be settled), delete (creator only).
 - **Currencies**: 26, including the Chinese yuan, shown as RMB everywhere (stored as its ISO code CNY). Amounts can be typed with
   a currency mark after the number, the way people write them: 88元, 88 RMB, 1500円, 100€.
 - **Expenses**: description, amount, currency, payer, category, date, notes. Split equally among any
@@ -33,7 +33,7 @@ Pushing to `main` on GitHub deploys to production automatically.
   shared proportionally), with a live per-person preview. View, edit, and delete.
 - **Receipts**: attach a photo or PDF (private Supabase Storage; members only).
 - **Recurring expenses**: weekly, every 2 weeks, monthly, or yearly; due copies are added
-  automatically when anyone in the group opens the app.
+  automatically when anyone in the group opens the app. They stop by themselves when someone in them leaves the group.
 - **Comments** on each expense.
 - **Balances**: per-member, per-currency net balances. Suggested payments either simplified (fewest
   transfers) or pairwise ("who owes whom"), toggled per group.
@@ -54,10 +54,8 @@ Pushing to `main` on GitHub deploys to production automatically.
 - **Live updates**: group pages refresh automatically via Supabase Realtime.
 - **Works offline**: installable to the home screen. Pages opened before still show with no connection, under a small
   "Offline" strip (tap to fold it). Expenses added or edited offline are kept on the phone and sent when it's back online.
-  If someone changed the same expense meanwhile, both versions are shown and you pick one. Step-by-step setup is in
-  the app under Profile › Use it offline.
   If someone else changed the same expense meanwhile, both versions are shown and you pick one; nothing is overwritten
-  on its own.
+  on its own (online too). Step-by-step setup is in the app under Profile › Use it offline.
 
 Not built: real payments, push notifications, and server-sent email (reminders use your own email app;
 sending from the server would need an email provider API key).
@@ -83,8 +81,9 @@ sending from the server would need an email provider API key).
 
 Each demo click creates three users (`demo-…@example.com` and two `demo-friend-…@example.com`). This needs
 **Confirm email** turned off in Supabase (otherwise the demo shows "couldn't be set up"). Demo accounts older
-than 30 days are deleted automatically every day, along with their groups and expenses
-(`supabase/migrations/20261114120000_demo_cleanup.sql`, a pg_cron job). To run it now, in the SQL Editor:
+than 30 days are deleted automatically every day, along with their groups and expenses, as long as nobody else was ever in
+those groups (`supabase/migrations/20261222100000_review_fixes.sql`, a pg_cron job). Real people's groups and history are never
+deleted. `supabase/cleanup_preview.sql` counts what would go, without deleting. To run it now, in the SQL Editor:
 
 ```sql
 select public.cleanup_old_demo_accounts();

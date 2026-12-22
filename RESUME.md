@@ -30,7 +30,9 @@ anyone else. A yellow banner tells them it's a demo, with a button to create a r
 Email). If it's on, the demo button shows "couldn't be set up".
 
 **Old demo accounts clean themselves up:** every day, demo accounts more than 30 days old are deleted
-with their sample data. To run it right now, paste this in the SQL Editor:
+with their sample data. Real people's groups, expenses and payments are never deleted. This needs
+`supabase/migrations/20261222100000_review_fixes.sql` to have been run once. To see how much would go without deleting
+anything, paste `supabase/cleanup_preview.sql`. To run it right now, paste this in the SQL Editor:
 ```sql
 select public.cleanup_old_demo_accounts();
 ```

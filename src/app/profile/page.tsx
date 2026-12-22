@@ -87,7 +87,8 @@ async function Profile({ searchParams }: Pick<PageProps<"/profile">, "searchPara
           </ol>
           <p>
             If someone changed the same expense meanwhile, you see both versions and pick one. Nothing is overwritten on
-            its own. Signing out deletes the copy on this phone.
+            its own. If something can&apos;t be sent, it stays on this phone and says why. Signing out deletes the copy on this
+            phone.
           </p>
         </Card>
       </section>

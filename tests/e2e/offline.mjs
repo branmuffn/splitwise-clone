@@ -34,6 +34,12 @@ step('signed in'); await p.evaluate(() => Promise.race([navigator.serviceWorker.
 await p.waitForSelector('main a[href*="/expenses/"]:not([href$="/new"])', { timeout: 30000 });
 const eid = await p.evaluate(() => { const a = [...document.querySelectorAll('a[href*="/expenses/"]')].map(x => x.getAttribute('href')).find(h => /\/expenses\/[^/]+$/.test(h) && !h.endsWith('/new')); return a && a.split('/').pop(); });
 for (const u of [group, group + '/expenses/new', `${group}/expenses/${eid}/edit`, group]) { await p.goto(B + u); await p.waitForLoadState('networkidle').catch(() => {}); }
+// a page opened by tapping inside the app is kept as well (H7, 2026-12-22)
+await p.locator(`main a[href$="/expenses/${eid}"]`).first().click();
+await p.waitForURL(u => u.pathname.endsWith(`/expenses/${eid}`), { timeout: 15000 }).catch(() => {});
+await p.waitForTimeout(2500);
+ok('a page opened with a tap is kept too', await p.evaluate(async (u) => !!(await caches.match(u, { cacheName: 'st-pages-v1' })), `${group}/expenses/${eid}`));
+await p.goto(B + group);
 await p.waitForTimeout(1500);
 ok('pages kept on the phone', await p.evaluate(async (g) => !!(await caches.match(g, { cacheName: 'st-pages-v1' })), group));
 await p.screenshot({ path: out + '-1-online.png' });
@@ -47,10 +53,11 @@ await p.screenshot({ path: out + '-2-offline.png' });
 await go(B + group + '/expenses/new'); await p.waitForTimeout(1500);
 await p.fill('#description', 'Taxi to the airport');
 await p.fill('input[name="amount"]', '30');
-await p.evaluate(() => document.querySelector('main form').requestSubmit());
+await p.evaluate(() => { const f = document.querySelector('main form'); f.requestSubmit(); f.requestSubmit(); }); // a double tap (H5)
 await p.waitForURL(u => u.pathname === group, { timeout: 15000 }).catch(() => {});
 await p.waitForTimeout(1500);
 ok('new expense kept: "will send" row on the group page', /Taxi to the airport/.test(await p.locator('[data-pending-expenses]').innerText().catch(() => '')));
+ok('a double tap keeps it once', (await p.evaluate(() => (localStorage.getItem('st-off-queue') || '').split('Taxi to the airport').length - 1)) === 1);
 await p.screenshot({ path: out + '-3-queued.png' });
 // edit offline
 await go(B + `${group}/expenses/${eid}/edit`); await p.waitForTimeout(1500);
@@ -88,5 +95,10 @@ const txt = await p.locator('main').innerText();
 ok('new expense is on the server', /Taxi to the airport/.test(txt));
 ok('"Keep mine" won', txt.includes(oldDesc + ' (mine)') && !txt.includes(oldDesc + ' (theirs)'));
 await p.screenshot({ path: out + '-6-after.png' });
+// signing out clears the kept pages (M5, 2026-12-22)
+await p.locator('header').getByRole('button', { name: 'Sign out' }).click();
+await p.waitForURL(u => /^\/(login|signup)?$/.test(u.pathname), { timeout: 20000 }).catch(() => {});
+await p.waitForTimeout(1500);
+ok('signing out clears the pages kept on the phone', await p.evaluate(async (g) => !(await caches.match(g, { cacheName: 'st-pages-v1' }).catch(() => null)), group));
 if (errs.length) console.log(errs.slice(0, 3).join('\n'));
 await b.close(); relay.close(); process.exit(fails ? 1 : 0);

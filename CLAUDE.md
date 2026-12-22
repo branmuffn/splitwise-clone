@@ -63,8 +63,13 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   out to `/signup`. Signing out ends a demo: the random password is never shown.
 - If you change the sample data, update the exact balances asserted in `tests/e2e/demo.mjs`
   (reviewer owed $398.96 and €57.60).
-- Cleanup is automatic: `supabase/migrations/20261114120000_demo_cleanup.sql` schedules a daily pg_cron job that deletes
-  demo accounts older than 30 days (Brian's choice, 2026-11-14). By hand: `select public.cleanup_old_demo_accounts();`
+- Cleanup is automatic: a daily pg_cron job (`cleanup-demo-accounts`) deletes demo accounts older than 30 days (Brian's
+  choice, 2026-11-14). By hand: `select public.cleanup_old_demo_accounts();`. The rules are in
+  `supabase/migrations/20261222100000_review_fixes.sql` (`cleanup_plan()`): only demo and test accounts whose groups never had
+  anyone else, and accounts nobody used, are ever deleted. **Anyone else with history (group, expense, share, payment, comment)
+  is never deleted; when it isn't clear, keep.** Don't run the older clean-up files again. Count first, read-only:
+  `supabase/cleanup_preview.sql`.
+- A demo account can't join a real group (`demoJoinError` in `src/lib/demo.ts`).
 
 ## Start now, invite links, stand-ins (Brian, 2026-11-15)
 
@@ -82,8 +87,8 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   (`splitwise.quiet`) and one `standin_claimed` entry is written.
 - SQL: `supabase/migrations/20261115120000_name_only_accounts.sql` and `20261115130000_standins.sql` (both run in
   production 2026-11-15, mirrored in schema.sql). The nightly cleanup also removes test accounts after 1 day
-  (`claude-e2e-*@example.com`, name-only "E2E *") and stand-ins left in no group, and (20261115140000) name-only
-  accounts still in no group 30 days after they started (Brian, 2026-11-15).
+  (`claude-e2e-*@example.com`, name-only "E2E *"), and stand-ins (1 day) and name-only accounts (30 days) that are in no
+  group **and never had anything logged** (corrected 2026-12-22; it used to delete people who had settled up and left).
 - Supabase rate-limits anonymous sign-ins (all come from Vercel's servers): keep the limit raised (Auth > Rate Limits).
 - Tests: `tests/e2e/nameonly.mjs` (26 checks), `tests/e2e/standins.mjs` (25 checks); both in `npm run test:e2e`.
 
@@ -180,6 +185,16 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - Writes that must be atomic go through SQL RPCs: `save_expense`, `create_group`, `join_group`,
   `leave_group`, `remove_member`, `regenerate_join_code`, `materialize_recurring`. The activity log
   is written only by triggers.
+- **Editing an expense** (2026-12-22): `src/lib/expense-input.ts` (what the form opens with and sends) and
+  `src/lib/save-expense.ts` (the save itself, unit-tested with a fake database). Every edit carries the `updated_at` it was
+  based on; if someone saved in between, `TwoVersions` shows both and the person picks. Money can't change once someone in
+  the expense left the group; title, category, date and notes can. New expenses carry a `client_id`, stored once.
+- **Forms** use `useSafeAction` / `SafeForm` (`src/components/`): a dropped connection keeps the form and says so. They keep
+  `action={...}`, so they still post without JavaScript.
+- **Offline**: `public/sw.js` keeps pages, `src/lib/kept-pages.ts` talks to it, `src/lib/offline-queue.ts` holds what
+  waits (per account). Signing out clears the kept pages.
+- Repeating expenses stop when someone in them leaves or is removed (`stop_repeats_of`), and removing a member makes a new
+  invite code.
 - Receipts: private Storage bucket `receipts`, path `<group_id>/<expense_id>/<file>`, shown via
   10-minute signed URLs.
 
@@ -202,6 +217,12 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - Supabase's built-in email sends only a few messages per hour. "Confirm email" is OFF in this
   project; password reset needs Site URL / Redirect URLs set to the Vercel domain.
 - Server action uploads are capped at 5 MB (`next.config.ts`); the browser shrinks photos first.
+
+## SQL tests (no Supabase needed, about 5 s)
+
+`npm install --no-save @electric-sql/pglite` once, then `node supabase/tests/run-pglite.mjs` (who may do what) and
+`node supabase/tests/review-fixes.mjs` (the 2026-12-21 review bugs as stories). `supabase/past_data_check.sql` counts what the
+old bugs may have left in real data; it only reads, and nothing recorded is ever repaired automatically (Brian, 2026-12-22).
 
 ## End-to-end tests (`tests/e2e/`)
 
