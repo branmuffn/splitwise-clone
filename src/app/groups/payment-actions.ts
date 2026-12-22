@@ -1,6 +1,9 @@
 "use server";
 
 import { redirect } from "next/navigation";
+import { notOwedAnymore } from "@/lib/balances";
+import { dateError } from "@/lib/dates";
+import { tryLoadGroup } from "@/lib/group-data";
 import { createClient } from "@/lib/supabase/server";
 import { decimalsHint, isCurrency, parseAmount, shownCode } from "@/lib/money";
 import type { FormState } from "@/app/auth/actions";
@@ -16,15 +19,17 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
   if (!from || !to) return { error: "Choose who paid and who received." };
   if (from === to) return { error: "Payer and recipient must be different people." };
   if (!isCurrency(currency)) return { error: "Choose a currency." };
-  const amount = parseAmount(get("amount"), currency);
+  // With `parts` the amount is only the converted total, which can round to 0.00 (M3); the parts are what's recorded.
+  const partsRaw = get("parts");
+  const amount = partsRaw ? 0 : parseAmount(get("amount"), currency);
   if (amount === null) return { error: `Enter a valid amount${decimalsHint(currency)}.` };
   if (note.length > 200) return { error: "Note is too long." };
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return { error: "Choose a date." };
+  const badDate = dateError(date);
+  if (badDate) return { error: badDate };
 
   // Brian 12-18 (2b): a one-currency "Mark as paid" sends the pair's debts in their own currencies ("parts"), so each
   // currency settles to exactly zero and no cents come back when rates move. All parts go in one insert.
   let rows = [{ from_user: from, to_user: to, amount_cents: amount, currency, note: note || null }];
-  const partsRaw = get("parts");
   if (partsRaw) {
     let parts: unknown;
     try {
@@ -43,6 +48,14 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
     }
     const settledIn = `Part of settling up in ${shownCode(currency)}`;
     rows = parts.map((p) => ({ from_user: p.from, to_user: p.to, amount_cents: p.cents, currency: p.currency, note: note || settledIn }));
+  }
+
+  // "Mark as paid" on a suggested payment (M2): someone else may have recorded it since this page was opened.
+  if (get("suggested")) {
+    const group = await tryLoadGroup(groupId);
+    if (!group) return { error: "You're not a member of this group." };
+    const gone = notOwedAnymore(rows.map((r) => ({ from: r.from_user, to: r.to_user, cents: r.amount_cents, currency: r.currency })), group.transfers);
+    if (gone) return { error: gone };
   }
 
   const supabase = await createClient();

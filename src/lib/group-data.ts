@@ -1,10 +1,5 @@
 import { notFound } from "next/navigation";
-import {
-  computeBalances,
-  pairwiseTransfers,
-  simplifiedTransfers,
-  type ExpenseInput,
-} from "@/lib/balances";
+import { computeBalances, groupTransfers, type ExpenseInput } from "@/lib/balances";
 import { allocate } from "@/lib/splits";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
@@ -72,9 +67,7 @@ export async function tryLoadGroup(groupId: string) {
 
   const inputs: ExpenseInput[] = expenses;
   const balances = computeBalances(inputs, payments ?? []);
-  const transfers = group.simplify_debts
-    ? simplifiedTransfers(balances)
-    : pairwiseTransfers(inputs, payments ?? []);
+  const transfers = groupTransfers(group.simplify_debts, inputs, payments ?? [], memberIds);
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Former member";
   const youOr = (id: string) => (id === user.id ? "You" : nameOf(id));

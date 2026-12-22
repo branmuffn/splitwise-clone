@@ -111,6 +111,7 @@ export function MarkPaidButton({
       <input type="hidden" name="paid_on" value={date} />
       <input type="hidden" name="note" value="" />
       {parts && <input type="hidden" name="parts" value={JSON.stringify(parts)} />}
+      <input type="hidden" name="suggested" value="1" />
       <Button type="submit" variant="secondary" disabled={pending} aria-label={pending ? undefined : label} className="px-3 py-1.5 max-sm:min-h-10 max-sm:px-3.5">
         {pending ? "Saving…" : "Mark as paid"}
       </Button>

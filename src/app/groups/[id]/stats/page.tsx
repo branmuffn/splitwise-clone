@@ -98,7 +98,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
       </div>
       <p className="-mt-3 text-xs text-gray-500">
         All amounts in {shownCode(target)}
-        {rates ? <>, converted at today&apos;s rates (<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>)</> : " (rates unavailable: only " + target + " expenses are included)"}
+        {rates ? <>, converted at today&apos;s rates (<a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>)</> : " (rates unavailable: only " + shownCode(target) + " expenses are included)"}
         {skipped > 0 && `. ${skipped} expense${skipped === 1 ? "" : "s"} skipped (no rate)`}.
       </p>
 

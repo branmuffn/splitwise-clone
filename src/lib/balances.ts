@@ -96,3 +96,24 @@ export function pairwiseTransfers(expenses: ExpenseInput[], payments: PaymentInp
   }
   return out.sort((x, y) => x.currency.localeCompare(y.currency) || y.cents - x.cents);
 }
+
+// The payments a group suggests, everywhere they show (group page, Settle up, Friends): simplified, or who owes whom.
+// With simplify off, someone whose debts cancel out can leave from the middle of a chain. Nobody can record a payment with
+// them anymore, so from then on the simplified payments are used (review 2026-12-21, M11).
+export function groupTransfers(simplify: boolean, expenses: ExpenseInput[], payments: PaymentInput[], memberIds: string[]): Transfer[] {
+  if (!simplify) {
+    const pairs = pairwiseTransfers(expenses, payments);
+    if (pairs.every((t) => memberIds.includes(t.from) && memberIds.includes(t.to))) return pairs;
+  }
+  return simplifiedTransfers(computeBalances(expenses, payments));
+}
+
+// "Mark as paid" on a suggested payment, checked again when it's recorded (M2): two people tapping the same one must not
+// turn the debt around. null = still owed exactly like this.
+export function notOwedAnymore(parts: Transfer[], now: Transfer[]): string | null {
+  const find = (p: Transfer) => now.find((t) => t.from === p.from && t.to === p.to && t.currency === p.currency);
+  if (parts.every((p) => find(p)?.cents === p.cents)) return null;
+  return parts.some(find)
+    ? "What is owed changed since you opened this page. Reload it to see the new amount."
+    : "This was already settled. Reload the page to see what is left.";
+}

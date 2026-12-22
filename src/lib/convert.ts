@@ -1,6 +1,6 @@
 // Currency conversion for display. Rates are "units per 1 USD" (open.er-api.com format).
-import { simplifiedTransfers, type Balances, type Transfer } from "./balances.ts";
-import { minorDigits } from "./money.ts";
+import type { Balances, Transfer } from "./balances.ts";
+import { formatMoney, minorDigits } from "./money.ts";
 
 export type Rates = Record<string, number>;
 
@@ -54,9 +54,11 @@ export function needsOneCurrencyChoice(balances: Balances, target: string): bool
 // records those parts in their own currencies. Paying every row leaves every currency at exactly zero.
 export type SettleRow = Transfer & { parts: Transfer[] };
 
-export function oneCurrencyTransfers(balances: Balances, target: string, rates: Rates): SettleRow[] | null {
+// `transfers` is the group's own list (groupTransfers), so with "Simplify group debts" off every pair's debt is cleared too
+// (review 2026-12-21, M1: simplifying here left a circle of debts behind).
+export function oneCurrencyTransfers(transfers: Transfer[], target: string, rates: Rates): SettleRow[] | null {
   const byPair = new Map<string, { a: string; b: string; total: number; parts: Transfer[] }>();
-  for (const t of simplifiedTransfers(balances)) {
+  for (const t of transfers) {
     const c = convertMinor(t.cents, t.currency, target, rates);
     if (c === null) return null;
     const [a, b] = t.from < t.to ? [t.from, t.to] : [t.to, t.from];
@@ -70,4 +72,10 @@ export function oneCurrencyTransfers(balances: Balances, target: string, rates: 
     const aPays = total > 0 || (total === 0 && parts[0].from === a);
     return { from: aPays ? a : b, to: aPays ? b : a, cents: Math.abs(total), currency: target, parts };
   });
+}
+
+// What a row shows: "≈$20.00", or the real amounts when that would round to zero ("₩3", M3).
+export function rowAmount(row: SettleRow): string {
+  if (row.cents > 0) return `≈${formatMoney(row.cents, row.currency)}`;
+  return row.parts.map((p, i) => `${i === 0 ? "" : p.from === row.from ? " + " : " − "}${formatMoney(p.cents, p.currency)}`).join("");
 }

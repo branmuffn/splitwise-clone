@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { computeBalances, netFor, pairwiseTransfers, simplifiedTransfers, type ExpenseInput, type PaymentInput } from "./balances.ts";
+import { computeBalances, groupTransfers, netFor, notOwedAnymore, pairwiseTransfers, simplifiedTransfers, type ExpenseInput, type PaymentInput } from "./balances.ts";
 import { allocate } from "./splits.ts";
 
 const equal = (amount: number, currency: string, paid_by: string, ids: string[]): ExpenseInput => ({
@@ -81,4 +81,26 @@ test("randomized: both modes settle everyone exactly", () => {
       assert.ok(simplifiedTransfers(b).filter((t) => t.currency === cur).length <= Math.max(0, nonZero - 1));
     }
   }
+});
+
+// Review 2026-12-21, M11: with simplify off, B (who owed 10 and was owed 10) could leave; nobody can record a payment with B.
+test("someone who left never appears in a suggested payment when the others can settle without them", () => {
+  const owes = (from: string, to: string, cents: number): ExpenseInput => ({ amount_cents: cents, currency: "USD", paid_by: to, splits: [{ user_id: from, share_cents: cents }] });
+  const expenses = [owes("a", "b", 1000), owes("b", "c", 1000)];
+  assert.deepEqual(groupTransfers(false, expenses, [], ["a", "b", "c"]).map((t) => `${t.from}>${t.to}`).sort(), ["a>b", "b>c"]);
+  assert.deepEqual(groupTransfers(false, expenses, [], ["a", "c"]), [{ from: "a", to: "c", cents: 1000, currency: "USD" }]);
+  const paid: PaymentInput[] = [{ from_user: "a", to_user: "c", amount_cents: 1000, currency: "USD" }];
+  assert.deepEqual(groupTransfers(false, expenses, paid, ["a", "c"]), []);
+  assert.deepEqual(groupTransfers(true, expenses, [], ["a", "b", "c"]), [{ from: "a", to: "c", cents: 1000, currency: "USD" }]);
+});
+
+// M2: two people tap "Mark as paid" on the same suggestion.
+test("a suggested payment that isn't owed anymore is refused", () => {
+  const t = { from: "b", to: "a", cents: 2000, currency: "USD" };
+  assert.equal(notOwedAnymore([t], [t]), null);
+  assert.match(notOwedAnymore([t], [])!, /already settled/);
+  assert.match(notOwedAnymore([t], [{ ...t, from: "a", to: "b" }])!, /already settled/);
+  assert.match(notOwedAnymore([t], [{ ...t, currency: "EUR" }])!, /already settled/);
+  assert.match(notOwedAnymore([t], [{ ...t, cents: 1500 }])!, /changed/);
+  assert.match(notOwedAnymore([t, { ...t, currency: "EUR" }], [t])!, /changed/);
 });

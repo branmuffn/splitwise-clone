@@ -8,7 +8,7 @@ import { PageShell } from "@/components/page-shell";
 import { Avatar, BackLink, ButtonLink, Card, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
 import { simplifiedTransfers, type Transfer } from "@/lib/balances";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
-import { convertBalances, oneCurrencyTransfers } from "@/lib/convert";
+import { convertBalances, oneCurrencyTransfers, rowAmount, type SettleRow } from "@/lib/convert";
 import { filterExpenses, filterPayments, hasFilters, parseFilters, type LedgerFilters } from "@/lib/filters";
 import { loadGroup, type GroupData } from "@/lib/group-data";
 import { currencyLabel, formatMoney, shownCode, toDecimalString } from "@/lib/money";
@@ -46,7 +46,7 @@ type BalanceView = {
   converted: boolean;
   currency: string | null; // set when converted
   rows: Map<string, { cur: string; cents: number }[]>; // user -> lines
-  transfers: Transfer[];
+  transfers: (Transfer | SettleRow)[];
   note?: React.ReactNode;
 };
 
@@ -81,7 +81,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
         currency: target,
         rows: new Map(members.map((m) => [m.id, net.get(m.id) ? [{ cur: target, cents: net.get(m.id)! }] : []])),
         // Brian 12-18 (2b): the same rows as Settle up's "All in", so its Mark paid settles each currency in full
-        transfers: oneCurrencyTransfers(balances, target, rates.rates) ?? simplifiedTransfers(new Map([[target, net]])),
+        transfers: oneCurrencyTransfers(data.transfers, target, rates.rates) ?? simplifiedTransfers(new Map([[target, net]])),
         note: (
           <>
             Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).{" "}
@@ -269,13 +269,14 @@ function Suggested({ data, view, origin, empty }: { data: GroupData; view: Balan
           <ul className="divide-y divide-gray-100">
             {view.transfers.map((t) => {
               const amount = formatMoney(t.cents, t.currency);
+              const shown = "parts" in t ? rowAmount(t) : `${view.converted ? "≈" : ""}${amount}`;
               const settleUrl = `/groups/${group.id}/settle?from=${t.from}&to=${t.to}&amount=${toDecimalString(t.cents, t.currency)}&currency=${t.currency}`;
               // Remind whoever owes you: a drafted email if they have an address, else the share sheet / copy
               // (stand-ins get the invite link, since they can't open the group until they pick their name).
               const debtor = t.to === user.id && t.from !== user.id ? memberOf(t.from) : undefined;
               const remind = debtor
                 ? reminderText({
-                    to: debtor.name, from: me, amounts: [amount], groupName: group.name, standin: debtor.standin,
+                    to: debtor.name, from: me, amounts: [t.cents ? amount : shown], groupName: group.name, standin: debtor.standin,
                     link: debtor.standin ? `${origin}/join/${group.join_code}` : `${origin}${settleUrl}`,
                   })
                 : null;
@@ -287,7 +288,7 @@ function Suggested({ data, view, origin, empty }: { data: GroupData; view: Balan
                     <span className={t.to === user.id ? "font-semibold text-brand-600" : "font-medium"}>
                       {t.to === user.id ? "you" : youOr(t.to)}
                     </span>{" "}
-                    <span className="font-semibold">{view.converted && "≈"}{amount}</span>
+                    <span className="font-semibold">{shown}</span>
                   </span>
                   <span className="flex shrink-0 gap-1">
                     {remind && debtor && (

@@ -1,13 +1,7 @@
 // Friends view (Brian picked F1, 2026-11-15): everyone you share a group with, and what you and they owe each other
 // across all groups. Per group it uses the same settle-up suggestions the group page shows (simplified or pairwise, per
 // the group's setting), so the numbers always match what Remind and Record act on.
-import {
-  computeBalances,
-  pairwiseTransfers,
-  simplifiedTransfers,
-  type ExpenseInput,
-  type PaymentInput,
-} from "./balances.ts";
+import { groupTransfers, type ExpenseInput, type PaymentInput } from "./balances.ts";
 import { allocate } from "./splits.ts";
 
 export type FriendMember = { id: string; name: string; email: string; standin: boolean };
@@ -43,9 +37,7 @@ export function friendBalances(me: string, groups: FriendGroupInput[], first?: s
         ? e
         : { ...e, splits: allocate(e.amount_cents, ids.map(() => 1)).map((share_cents, i) => ({ user_id: ids[i], share_cents })) },
     );
-    const transfers = g.simplify
-      ? simplifiedTransfers(computeBalances(expenses, g.payments))
-      : pairwiseTransfers(expenses, g.payments);
+    const transfers = groupTransfers(g.simplify, expenses, g.payments, ids);
 
     const owed = new Map<string, Map<string, number>>(); // friend -> currency -> cents
     for (const t of transfers) {

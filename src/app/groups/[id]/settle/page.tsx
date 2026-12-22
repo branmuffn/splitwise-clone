@@ -1,8 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
-import { BackLink, Card, SectionTitle } from "@/components/ui";
-import { needsOneCurrencyChoice, oneCurrencyTransfers } from "@/lib/convert";
+import { BackLink, Card, FormMessage, SectionTitle } from "@/components/ui";
+import { needsOneCurrencyChoice, oneCurrencyTransfers, rowAmount } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
 import { orderSuggestions, paymentWords } from "@/lib/group-view";
 import { formatMoney, isCurrency, shownCode, toDecimalString } from "@/lib/money";
@@ -35,36 +36,49 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
   const from = isMember(str("from")) ? str("from") : user.id;
   const to = isMember(str("to")) ? str("to") : (members.find((m) => m.id !== from)?.id ?? user.id);
   const currency = isCurrency(str("currency")) ? str("currency") : group.default_currency;
-  const amount = /^[\d.]+$/.test(str("amount")) ? str("amount") : "";
-  const picked = str("from") ? { from, to, currency } : undefined;
+  const picked = isMember(str("from")) && isMember(str("to")) ? { from, to, currency } : undefined;
   // Brian 12-17 (option A): when debts are in more than one currency, settle them all in the group's currency by
   // default (one payment per person), with "By currency" one tap away. No rates: fall back to by currency, and say so.
   const target = group.default_currency;
   const choice = needsOneCurrencyChoice(balances, target);
   // A "Mark paid" link for one currency's payment (group page, By currency) opens that view, so its row stays on top.
-  const wantByCurrency = str("pay") === "currency" || (picked !== undefined && picked.currency !== target);
+  const isPicked = (t: { from: string; to: string; currency: string }) => Boolean(picked && t.from === picked.from && t.to === picked.to && t.currency === picked.currency);
+  let wantByCurrency = str("pay") === "currency" || (picked !== undefined && picked.currency !== target);
   const rates = choice && !wantByCurrency ? await getRates() : null;
-  const oneCurrency = rates ? oneCurrencyTransfers(balances, target, rates.rates) : null;
+  let oneCurrency = rates ? oneCurrencyTransfers(byCurrency, target, rates.rates) : null;
+  // The same when that one payment is part of a pair that nets out the other way in one currency.
+  if (oneCurrency && !oneCurrency.some(isPicked) && byCurrency.some(isPicked)) {
+    wantByCurrency = true;
+    oneCurrency = null;
+  }
   const transfers = oneCurrency ?? byCurrency;
   const rows = orderSuggestions(transfers, user.id, picked);
+  const pickedRow = rows.find(isPicked);
+  // An old link (a reminder, a page left open) can point to a payment that isn't owed anymore: say so and fill in nothing,
+  // instead of offering to record it a second time (M2, 2026-12-22). Otherwise the form gets today's amount, not the link's.
+  const stale = str("from") !== "" && str("amount") !== "" && !pickedRow;
   // A picked one-currency row is paid with its own Mark as paid (each currency in full), so the form below isn't
   // filled with its converted amount (that would record one payment and leave cents behind).
-  const pickedRow = picked && oneCurrency?.some((r) => r.from === picked.from && r.to === picked.to && r.currency === picked.currency);
-  const formAmount = pickedRow ? "" : amount;
+  const formAmount = pickedRow && !oneCurrency ? toDecimalString(pickedRow.cents, pickedRow.currency) : "";
+  const rowOf = (t: { from: string; to: string }) => oneCurrency?.find((r) => r.from === t.from && r.to === t.to);
   const partsOf = (t: { from: string; to: string }) =>
-    oneCurrency?.find((r) => r.from === t.from && r.to === t.to)?.parts.map(({ from, to, cents, currency }) => ({ from, to, cents, currency }));
+    rowOf(t)?.parts.map(({ from, to, cents, currency }) => ({ from, to, cents, currency }));
   const tab = (on: boolean) =>
     `tap-pad rounded-md px-3 py-1 font-medium ${on ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`;
   const today = new Date().toISOString().slice(0, 10);
 
   return (
     <>
-      <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <div className="flex items-center justify-between">
+        <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+        <LiveRefresh groupId={id} />
+      </div>
       <h1 className="text-2xl font-semibold">Settle up</h1>
       {members.length < 2 ? (
         <Card className="text-gray-500">Invite someone to the group first.</Card>
       ) : (
         <>
+          {stale && <FormMessage state={{ message: "That payment isn't owed anymore. This is what is left to settle:" }} />}
           <section>
             <SectionTitle>Suggested payments</SectionTitle>
             {choice && (
@@ -87,19 +101,20 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                 <ul className="divide-y divide-gray-100">
                   {rows.map((t) => {
                     const mine = t.from === user.id || t.to === user.id;
-                    const isPicked = picked && t.from === picked.from && t.to === picked.to && t.currency === picked.currency;
+                    const row = rowOf(t);
+                    const amount = row ? rowAmount(row) : formatMoney(t.cents, t.currency);
                     return (
                       <li
                         key={`${t.currency}-${t.from}-${t.to}`}
-                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 ${isPicked ? "bg-brand-50" : ""}`}
+                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 ${isPicked(t) ? "bg-brand-50" : ""}`}
                       >
                         <span className={`min-w-0 break-words text-sm ${mine ? "font-medium" : ""}`}>
-                          {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{oneCurrency ? "≈" : ""}{formatMoney(t.cents, t.currency)}</span>
+                          {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{amount}</span>
                         </span>
                         <MarkPaidButton
                           action={recordPayment.bind(null, id)}
                           payment={{ from: t.from, to: t.to, amount: toDecimalString(t.cents, t.currency), currency: t.currency, date: today }}
-                          label={`Mark as paid: ${paymentWords(t, user.id, nameOf)} ${formatMoney(t.cents, t.currency)}`}
+                          label={`Mark as paid: ${paymentWords(t, user.id, nameOf)} ${amount}`}
                           parts={partsOf(t)}
                         />
                       </li>

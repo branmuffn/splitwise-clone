@@ -73,3 +73,13 @@ test("the user's default currency is listed first", () => {
   assert.deepEqual(sam.totals.map((l) => l.currency), ["USD", "EUR"]);
   assert.deepEqual(sam.groups.find((g) => g.groupName === "Beach trip")!.lines.map((l) => l.currency), ["USD", "EUR"]);
 });
+
+// Review 2026-12-21, M11: same rule as the group page, so the numbers keep matching.
+test("a debt through someone who left shows between the people who are still there", () => {
+  const owes = (from: string, to: string) => ({ amount_cents: 1000, currency: "USD", paid_by: to, splits: [{ user_id: from, share_cents: 1000 }] });
+  const g: FriendGroupInput = {
+    id: "g", name: "Flat", simplify: false, joinCode: "ABC123", payments: [], expenses: [owes("me", "gone"), owes("gone", "cal")],
+    members: ["me", "cal"].map((id) => ({ id, name: id, email: "", standin: false })),
+  };
+  assert.deepEqual(friendBalances("me", [g]).map((f) => [f.id, f.totals]), [["cal", [{ currency: "USD", cents: -1000 }]]]);
+});
