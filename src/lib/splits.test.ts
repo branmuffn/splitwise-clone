@@ -102,3 +102,13 @@ test("fillRemainder: the last person gets what's left (Brian 12-20)", async () =
   assert.deepEqual(fillRemainder("exact", { a: "1000" }, ["a", "b"], "a", { a: 1 }, 2500, "JPY"), { a: "1000", b: "1500" });
   assert.deepEqual(fillRemainder("exact", { a: "12.50" }, ["a", "b"], "a", { a: 1 }, 0, "USD"), { a: "12.50" });
 });
+
+// Review 2026-12-21, H10 sweep: the same number keyboards type "33,3" in By % and By shares.
+test("percentages and shares take a decimal comma too", () => {
+  const r = computeSplit("percent", 10000, "EUR", ["a", "b"], new Set(), { a: "33,3", b: "66,7" });
+  assert.deepEqual(r, { ok: true, shares: [{ user_id: "a", share_cents: 3330 }, { user_id: "b", share_cents: 6670 }] });
+  const s = computeSplit("shares", 2500, "EUR", ["a", "b"], new Set(), { a: "1,5", b: "1" });
+  assert.deepEqual(s, { ok: true, shares: [{ user_id: "a", share_cents: 1500 }, { user_id: "b", share_cents: 1000 }] });
+  assert.equal(computeSplit("percent", 10000, "EUR", ["a", "b"], new Set(), { a: "1,000", b: "99" }).ok, false);
+  assert.deepEqual(computeSplit("exact", 2000, "EUR", ["a", "b"], new Set(), { a: "12,50", b: "7,50" }).ok, true);
+});

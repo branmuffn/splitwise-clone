@@ -65,14 +65,33 @@ export function minorDigits(currency: string): number {
     .maximumFractionDigits ?? 2;
 }
 
-// Parse a decimal string ("12", "12.5", "1,234.56") into minor units.
+// One way to write a number, whatever the phone's keyboard offers: "1234.56". Commas are only read when they can mean one
+// thing (review 2026-12-21, H10: "12,50" used to become 1250). Anything else is null, never a guess.
+//   "1,250" "12,345.67"   groups of three: thousands        "12,50" "1,5" ",50"   last one or two digits: a decimal comma
+//   "1.234,56"            both, the European way            "1,23,456" (INR)      Indian grouping
+function plainNumber(s: string, currency: string): string | null {
+  if (!s.includes(",")) return s;
+  if (/^[1-9]\d{0,2}(,\d{3})+(\.\d*)?$/.test(s)) return s.replace(/,/g, "");
+  if (currency === "INR" && /^[1-9]\d?(,\d{2})*,\d{3}(\.\d*)?$/.test(s)) return s.replace(/,/g, "");
+  if (/^\d*,\d{1,2}$/.test(s)) return s.replace(",", ".");
+  if (/^[1-9]\d{0,2}(\.\d{3})+,\d{1,2}$/.test(s)) return s.replace(/\./g, "").replace(",", ".");
+  return null;
+}
+
+// Parse a typed amount ("12", "12.5", "1,234.56", "12,50", "$ 5", "88元") into minor units.
 // Returns null if invalid or out of range. Set allowZero for optional split fields.
 export function parseAmount(input: string, currency = "USD", allowZero = false): number | null {
   const digits = minorDigits(currency);
-  const cleaned = input.trim().replace(TRAILING_MARK, "").replace(/^[^\d.-]+/, "").replace(/,/g, "");
-  const pattern = digits === 0 ? /^(\d{1,9})\.?$/ : new RegExp(`^(\\d{1,9})(?:\\.(\\d{0,${digits}}))?$`);
-  const match = pattern.exec(cleaned);
-  if (!match) return null;
+  const typed = input.trim().replace(TRAILING_MARK, "");
+  const mark = /^[^\d.,]*/.exec(typed)![0]; // "$", "CN¥", "RMB "
+  if (/[-\u2010-\u2015\u2212]/.test(mark)) return null; // a minus sign, also the ones that only look like "-"
+  const rest = typed.slice(mark.length);
+  if (/\p{L}/u.test(mark) && /^[.,]/.test(rest)) return null; // "Rs.50": is it 50 or 0.50?
+  const plain = plainNumber(rest, currency);
+  if (plain === null) return null;
+  const pattern = digits === 0 ? /^(\d{1,9})\.?$/ : new RegExp(`^(\\d{0,9})(?:\\.(\\d{0,${digits}}))?$`);
+  const match = pattern.exec(plain);
+  if (!match || !/\d/.test(plain)) return null;
   const minor = Number(match[1]) * 10 ** digits + Number((match[2] ?? "").padEnd(digits, "0") || 0);
   if (minor > 2_000_000_000) return null; // fits a Postgres integer
   if (minor === 0 && !allowZero) return null;

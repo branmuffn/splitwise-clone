@@ -44,9 +44,9 @@ export function allocate(amount: number, weights: number[]): number[] {
   return base;
 }
 
-// Parse a non-negative decimal with up to 2 places into hundredths ("33.33" -> 3333).
+// Parse a non-negative decimal with up to 2 places into hundredths ("33.33" or "33,33" -> 3333).
 function hundredths(input: string): number | null {
-  const m = /^(\d{1,6})(?:\.(\d{0,2}))?$/.exec(input.trim());
+  const m = /^(\d{1,6})(?:[.,](\d{0,2}))?$/.exec(input.trim());
   if (!m) return null;
   return Number(m[1]) * 100 + Number((m[2] ?? "").padEnd(2, "0"));
 }
