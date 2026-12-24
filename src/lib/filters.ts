@@ -37,6 +37,16 @@ export function hasFilters(f: LedgerFilters): boolean {
   return Object.values(f).some(Boolean);
 }
 
+// The filters in use, as tags that can each be taken off (P2, 2026-12-24). `query` is what stays when this one goes.
+export function filterTags(f: LedgerFilters, label: (key: keyof LedgerFilters, value: string) => string): { key: string; label: string; query: string }[] {
+  const used = Object.entries(f).filter((e): e is [keyof LedgerFilters, string] => Boolean(e[1]));
+  return used.map(([key, value]) => ({
+    key,
+    label: label(key, value),
+    query: new URLSearchParams(used.filter(([k]) => k !== key)).toString(),
+  }));
+}
+
 export function filterExpenses<T extends FilterableExpense>(list: T[], f: LedgerFilters): T[] {
   const q = f.q?.toLowerCase();
   return list.filter(

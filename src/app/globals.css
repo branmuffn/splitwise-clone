@@ -149,6 +149,10 @@ html[data-kbd] { scroll-padding-top: 4.5rem }
 html[data-kbd]:has([data-demo-banner]) { scroll-padding-top: 8.5rem }
 @media (width < 40rem) { html[data-kbd] { scroll-padding-bottom: 6rem } }
 
+/* While a field is in use on a phone, the round + button steps aside: with the keyboard open it would cover the form (P2, P5,
+   2026-12-24; layout.tsx lets the page shrink above the keyboard). */
+@media (width < 40rem) { body:has(:is(input, select, textarea):focus) [data-add] { display: none } }
+
 /* Dropdowns (Brian, 2026-12-18: the browser's own arrow sat almost on the right edge of Currency and Paid by).
    Our own chevron, 14px in from the edge, with room so long names never run under it. Windows high-contrast mode
    drops background images, so there the browser's own arrow comes back. */

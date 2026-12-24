@@ -21,7 +21,7 @@ export function nothingLogged(expenses: unknown[], payments: unknown[]): boolean
 
 // Point 4: on Settle up, the payment the person came for comes first, then their own (they pay, or they get paid), then
 // the rest. The order inside each group is kept.
-export function orderSuggestions(transfers: Transfer[], userId: string, picked?: Partial<Transfer>): Transfer[] {
+export function orderSuggestions<T extends Transfer>(transfers: T[], userId: string, picked?: Partial<Transfer>): T[] {
   const rank = (t: Transfer) => {
     if (picked && t.from === picked.from && t.to === picked.to && t.currency === picked.currency) return 0;
     if (t.from === userId) return 1;
@@ -29,6 +29,20 @@ export function orderSuggestions(transfers: Transfer[], userId: string, picked?:
     return 3;
   };
   return transfers.map((t, i) => ({ t, i })).sort((a, b) => rank(a.t) - rank(b.t) || a.i - b.i).map((x) => x.t);
+}
+
+// P2 and P4 (2026-12-24): a payment as a row about one person: "Sam Carter / owes you", "Sam Carter / you owe", and between
+// two others "Sam Carter / owes Riley Chen". Settle up says "pays" and "pay" instead.
+export type PaymentLine = { id: string; name: string; words: string; tone: "in" | "out" | "other" };
+export function paymentLine(t: Pick<Transfer, "from" | "to">, userId: string, nameOf: (id: string) => string, verb: "owe" | "pay"): PaymentLine {
+  if (t.from === userId) return { id: t.to, name: nameOf(t.to), words: `you ${verb}`, tone: "out" };
+  const to = t.to === userId ? "you" : nameOf(t.to);
+  return { id: t.from, name: nameOf(t.from), words: `${verb}s ${to}`, tone: t.to === userId ? "in" : "other" };
+}
+
+// How many payments a list shows before "Show 4 more". A list one longer than that is shown whole.
+export function firstRows(count: number, max = 5): number {
+  return count <= max + 1 ? count : max;
 }
 
 // Point 4: "You pay Sam", "Sam pays you", "Sam pays Riley" (the amount follows on the page).

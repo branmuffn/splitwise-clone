@@ -117,7 +117,8 @@ const addExpense = async (who, fields, splits) => {
 };
 const bal = (t, name, cur) => {
   // From the Balances card text: "Alice (you) gets back $15.00 €20.00 ..." — pull the member's segment.
-  const seg = t.split("Balances")[1]?.split(/Suggested payments|Who owes whom/)[0] ?? "";
+  // Since 2026-12-24 that card comes after "Who owes whom" (whose folded copy is called "Everyone's balances").
+  const seg = t.split("Balances")[1]?.split(/Expenses & payments/)[0] ?? "";
   const m = new RegExp(`${name}(?: \\(you\\))?((?:\\s*(?:gets back|owes) [^A-Z]*?\\S+)*|\\s*settled up)`).exec(seg);
   return m?.[1]?.trim() ?? "";
 };
@@ -140,7 +141,7 @@ await step("expenses with all split types", async () => {
   check("JPY: Alice +¥1,000", /You are owed ¥1,000/.test(t));
   check("expense row shows 'you lent'", t.includes("you lent"));
   check("category icons shown", r.html.includes("🍽️") && r.html.includes("✈️"));
-  check("suggested payments per currency", t.includes("Bob owes you $15.00") && t.includes("You owe Bob £25.00"));
+  check("suggested payments per currency", t.includes("Bob owes you $15.00") && t.includes("Bob you owe £25.00"));
 });
 
 await step("validation errors", async () => {
@@ -203,10 +204,10 @@ await step("simplify toggle", async () => {
   r = await A.submit(`${g}/settings`, "simplify_debts", { name: `Euro trip ${run}`, currency: "EUR" }); // unchecked = off
   check("settings saved, simplify off", r.text.includes("Settings saved.") && !r.html.match(/name="simplify_debts"[^>]*checked/));
   r = await A.get(g);
-  check("group shows 'Who owes whom' when off", r.text.includes("Who owes whom"));
+  check("the group doesn't say simplified debts when off", r.text.includes("Who owes whom") && !r.text.includes("simplified debts"));
   r = await A.submit(`${g}/settings`, "simplify_debts", { name: `Euro trip ${run}`, currency: "EUR", simplify_debts: "on" });
   r = await A.get(g);
-  check("'Suggested payments' when on", r.text.includes("Suggested payments"));
+  check("it does when on", r.text.includes("Who owes whom") && r.text.includes("simplified debts"));
 });
 
 await step("rename + activity", async () => {

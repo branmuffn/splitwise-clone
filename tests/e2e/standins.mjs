@@ -9,7 +9,7 @@ let r, g, code, ids = {};
 
 // "Name (you) not joined yet gets back $35.00" -> "gets back $35.00"
 const bal = (t, name) => {
-  const seg = t.split("Balances")[1]?.split(/Suggested payments|Who owes whom/)[0] ?? "";
+  const seg = t.split("Balances")[1]?.split(/Expenses & payments/)[0] ?? "";
   // Visible text runs together ("E2E Samnot joined yetowes $15.00E"), so read the first amount after the name.
   // T25 (2026-11-28): "gets back" / "owes" now sits on its own line above the amount, so no space may follow it.
   const m = new RegExp(`${name}(?:\\s*\\(you\\))?(?:\\s*not joined yet)?\\s*(?:(gets back|owes)\\s*([^\\d]*[\\d,]+\\.\\d{2})|(settled up))`).exec(seg);

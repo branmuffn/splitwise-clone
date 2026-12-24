@@ -102,7 +102,7 @@ export function FormMessage({ state }: { state?: { error?: string; message?: str
 
 export function SectionTitle({ children, action }: { children: React.ReactNode; action?: React.ReactNode }) {
   return (
-    <div className="mb-2 flex items-end justify-between gap-2">
+    <div className="mb-2 flex flex-wrap items-center justify-between gap-x-3 gap-y-1.5">
       <h2 className="text-sm font-semibold uppercase tracking-wide text-gray-500">{children}</h2>
       {action}
     </div>
@@ -139,6 +139,21 @@ function BackLink({ href, children }: { href: string; children: React.ReactNode 
     <Link href={href} prefetch className="tap-pad inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:underline max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-base">
       <Chevron dir="left" /> {children}
     </Link>
+  );
+}
+
+// More drawn icons, the same line as the chevron. 1.25em, text color.
+const icons = {
+  search: "M20 20l-4-4M18 11a7 7 0 1 1-14 0a7 7 0 0 1 14 0z",
+  download: "M12 4v11M7 11l5 5 5-5M5 20h14",
+  close: "M6 6l12 12M18 6L6 18",
+};
+export function Icon({ name, className = "" }: { name: keyof typeof icons; className?: string }) {
+  return (
+    <svg viewBox="0 0 24 24" width="1.25em" height="1.25em" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round"
+      strokeLinejoin="round" aria-hidden className={`inline-block shrink-0 ${className}`}>
+      <path d={icons[name]} />
+    </svg>
   );
 }
 
