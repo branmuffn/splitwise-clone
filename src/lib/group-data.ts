@@ -76,8 +76,10 @@ export async function tryLoadGroup(groupId: string) {
 
   const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Former member";
   const youOr = (id: string) => (id === user.id ? "You" : nameOf(id));
+  // The same in the middle of a sentence: "Added by you".
+  const youMid = (id: string) => (id === user.id ? "you" : nameOf(id));
 
-  return { user, group, members, expenses, payments, balances, transfers, nameOf, youOr };
+  return { user, group, members, expenses, payments, balances, transfers, nameOf, youOr, youMid };
 }
 
 export type GroupData = NonNullable<Awaited<ReturnType<typeof tryLoadGroup>>>;

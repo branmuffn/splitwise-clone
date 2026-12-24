@@ -6,7 +6,7 @@ import { ActionButton } from "@/components/action-button";
 import { GroupTimeZone } from "@/components/group-time-zone";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, BackLink, ButtonLink, Card, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
+import { Avatar, BackLink, ButtonLink, Card, Chevron, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
 import { simplifiedTransfers, type Transfer } from "@/lib/balances";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { convertBalances, oneCurrencyTransfers, rowAmount, type SettleRow } from "@/lib/convert";
@@ -320,9 +320,9 @@ function FilterBar({ data, filters, keepView }: { data: GroupData; filters: Ledg
   const currencies = [...new Set([...data.expenses.map((e) => e.currency), ...data.payments.map((p) => p.currency)])].sort();
   return (
     <details className="group rounded-2xl border border-line bg-surface shadow-sm" open={hasFilters(filters)}>
-      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-gray-700">
+      <summary className="flex cursor-pointer list-none items-center justify-between px-5 py-3 text-sm font-medium text-gray-700 [&::-webkit-details-marker]:hidden">
         <span>🔍 Search &amp; filter</span>
-        <span aria-hidden className="text-gray-400 transition group-open:rotate-180">▾</span>
+        <Chevron dir="down" className="text-gray-400 transition group-open:rotate-180" />
       </summary>
       <form method="get" className="grid gap-3 border-t border-gray-100 px-5 py-4 sm:grid-cols-3">
         {keepView && <input type="hidden" name="view" value="converted" />}

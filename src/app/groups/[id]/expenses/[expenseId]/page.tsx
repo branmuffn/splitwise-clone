@@ -36,7 +36,7 @@ function excerpt(body: string) {
 async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[id]/expenses/[expenseId]">, "params" | "searchParams">) {
   const { id, expenseId } = await params;
   const sp = await searchParams;
-  const { group, expenses, members, youOr, user } = await loadGroup(id);
+  const { group, expenses, members, nameOf, youOr, youMid, user } = await loadGroup(id);
   const e = expenses.find((x) => x.id === expenseId);
   if (!e) notFound();
   const cat = categoryOf(e.category);
@@ -97,7 +97,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
           </p>
         )}
         <p className="text-sm text-gray-500">
-          Added by {youOr(e.created_by)} on <LocalTime iso={e.created_at} />
+          Added by {youMid(e.created_by)} on <LocalTime iso={e.created_at} />
           {new Date(e.updated_at).getTime() - new Date(e.created_at).getTime() > 1000 && (
             <> · edited <LocalTime iso={e.updated_at} /></>
           )}
@@ -119,14 +119,14 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
         <SectionTitle>{splitHeading(e.split_type)}</SectionTitle>
         <Card className="divide-y divide-gray-100 p-0">
           <div className="flex items-center gap-3 px-5 py-3">
-            <Avatar name={youOr(e.paid_by)} id={e.paid_by} />
+            <Avatar name={nameOf(e.paid_by)} id={e.paid_by} />
             <span className="flex-1">
               <span className="font-medium">{youOr(e.paid_by)}</span> paid {formatMoney(e.amount_cents, e.currency)}
             </span>
           </div>
           {e.splits.map((s) => (
             <div key={s.user_id} className="flex items-center gap-3 px-5 py-3 pl-12">
-              <Avatar name={youOr(s.user_id)} id={s.user_id} size="sm" />
+              <Avatar name={nameOf(s.user_id)} id={s.user_id} size="sm" />
               <span className="flex-1 text-sm">
                 {youOr(s.user_id)} {s.user_id === user.id ? "owe" : "owes"}{" "}
                 <span className="font-semibold">{formatMoney(s.share_cents, e.currency)}</span>
@@ -144,7 +144,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
               <div key={i} className="flex justify-between gap-3 px-5 py-2.5">
                 <span className="min-w-0">
                   <span className="font-medium">{item.name || `Item ${i + 1}`}</span>
-                  <span className="block text-xs text-gray-500">{item.user_ids.map(youOr).join(", ")}</span>
+                  <span className="block text-xs text-gray-500">{item.user_ids.map((u, n) => (n ? youMid(u) : youOr(u))).join(", ")}</span>
                 </span>
                 <span className="shrink-0 tabular-nums">{formatMoney(item.price_cents, e.currency)}</span>
               </div>
@@ -186,7 +186,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
           {(comments ?? []).length === 0 && <p className="text-sm text-gray-500">No comments yet.</p>}
           {(comments ?? []).map((c) => (
             <div key={c.id} className="flex gap-3">
-              <Avatar name={youOr(c.user_id)} id={c.user_id} size="sm" />
+              <Avatar name={nameOf(c.user_id)} id={c.user_id} size="sm" />
               <div className="min-w-0 flex-1">
                 <p className="text-xs text-gray-500">
                   <span className="font-semibold text-gray-700">{youOr(c.user_id)}</span> · <LocalTime iso={c.created_at} />

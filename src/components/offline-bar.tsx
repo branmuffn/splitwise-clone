@@ -8,6 +8,7 @@ import { isNetworkError } from "@/lib/net-errors";
 import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, SEND_EVENT, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
 import type { ExpenseVersion } from "@/lib/save-expense";
 import { TwoVersions, when } from "./two-versions";
+import { Chevron } from "./ui";
 
 // The offline strip (Brian, 2026-12-20): the bottom of the sticky green header, so it never covers anything. Open, it
 // says what's going on; a tap folds it to a thin "📴 Offline" band (remembered) that's still easy to see at a glance.
@@ -230,7 +231,7 @@ export function OfflineBar() {
                 : <>📴 Offline · {savedAt ? `Showing what was saved ${when(savedAt)}` : "Showing the copy saved on this phone"}.
                     {waiting ? ` ${waiting} ${waiting === 1 ? "change waits" : "changes wait"} to send.` : " New expenses are kept and sent later."}</>}
             </span>
-            <span aria-hidden className="text-xs opacity-80">{folded ? "▾" : "▴"}</span>
+            <Chevron dir="down" className={`text-xs opacity-80 ${folded ? "" : "rotate-180"}`} />
           </span>
         </button>
       ) : back || note ? (

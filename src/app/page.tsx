@@ -115,8 +115,9 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </div>
       ) : (
         <>
-          <Card className="grid grid-cols-2 divide-x divide-gray-100 p-0 text-center">
-            <div className="px-4 py-4">
+          <Card className="grid grid-cols-2 p-0 text-center">
+            {/* The line between the two is this box's own: divide-x also drew one right of "You owe" when the Overall row follows. */}
+            <div className="border-r border-gray-100 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
               <p className="mt-1 text-lg font-semibold text-brand-600">{list(owed)}</p>
             </div>

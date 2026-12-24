@@ -66,3 +66,15 @@ test("V1-5 white initials on every avatar colour reach 4.5:1; the profile badge 
   assert.match(header, /rounded-full bg-white font-semibold text-\[#0b6b59\]/);
   assert.ok(ratio("#0b6b59", "#ffffff") >= 4.5);
 });
+
+test("the phone's status bar, the install colour, the offline note and the link card use the header's real colour", () => {
+  const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.match(header, /<header className="[^"]*\bbg-brand-500\b/);
+  const day = v(light, "brand-500"), night = v(dark, "brand-500");
+  const layout = read("../app/layout.tsx");
+  assert.ok(layout.includes(`{ media: "(prefers-color-scheme: dark)", color: "${night}" }`), "dark status bar");
+  assert.ok(layout.includes(`{ color: "${day}" }`), "light status bar");
+  assert.ok(read("../app/manifest.ts").includes(`theme_color: "${day}"`), "manifest");
+  assert.ok(read("../../public/sw.js").includes(`background:${day};color:#fff`), "offline note");
+  assert.ok(read("./og.tsx").includes(`background: "${day}"`), "link card");
+});

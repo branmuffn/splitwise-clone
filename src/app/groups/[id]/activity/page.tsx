@@ -36,7 +36,7 @@ const icons: Record<string, string> = {
 
 async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "params">) {
   const { id } = await params;
-  const { group, youOr, expenses, user } = await loadGroup(id);
+  const { group, youOr, youMid, expenses } = await loadGroup(id);
   const supabase = await createClient();
   const { data: items } = await supabase
     .from("activity")
@@ -46,6 +46,7 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
     .limit(200);
 
   const who = (uid: unknown) => (typeof uid === "string" ? youOr(uid) : "Someone");
+  const whoMid = (uid: unknown) => (typeof uid === "string" ? youMid(uid) : "someone");
   const money = (d: Record<string, unknown>) => formatMoney(Number(d.amount_cents ?? 0), String(d.currency ?? "USD"));
   const describe = (kind: string, actor: string | null, d: Record<string, unknown>) => {
     const a = who(actor);
@@ -57,12 +58,12 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
         if (d.left_user) return <><b>“{String(d.description)}”</b> ({money(d)}) stopped repeating, because someone in it left the group</>;
         return <>{a} updated <b>“{String(d.description)}”</b> ({money(d)})</>;
       case "expense_deleted": return <>{a} deleted <b>“{String(d.description)}”</b> ({money(d)})</>;
-      case "payment_added": return <>{a} recorded a payment: {who(d.from_user)} paid {d.to_user === user.id ? "you" : who(d.to_user)} {money(d)}</>;
-      case "payment_deleted": return <>{a} deleted a payment: {who(d.from_user)} → {who(d.to_user)} {money(d)}</>;
+      case "payment_added": return <>{a} recorded a payment: {who(d.from_user)} paid {whoMid(d.to_user)} {money(d)}</>;
+      case "payment_deleted": return <>{a} deleted a payment: {who(d.from_user)} → {whoMid(d.to_user)} {money(d)}</>;
       case "member_joined": return <>{who(d.user_id)} joined the group</>;
       case "member_left": return <>{who(d.user_id)} left the group</>;
-      case "member_removed": return <>{a} removed {who(d.user_id)}</>;
-      case "standin_added": return <>{a} added {d.user_id === user.id ? "you" : who(d.user_id)} by name</>;
+      case "member_removed": return <>{a} removed {whoMid(d.user_id)}</>;
+      case "standin_added": return <>{a} added {whoMid(d.user_id)} by name</>;
       case "standin_claimed": return <>{a} joined and took over “{String(d.name)}”</>;
       case "comment_added": return <>{a} commented on <b>“{String(d.description ?? "an expense")}”</b>: “{String(d.body)}”</>;
       case "comment_deleted": return <>{a} deleted a comment on <b>“{String(d.description ?? "an expense")}”</b></>;

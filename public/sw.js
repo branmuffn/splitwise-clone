@@ -62,7 +62,7 @@ async function kept(u) {
 
 const NOT_SAVED = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Offline | Split Tea</title><body style="font:16px/1.5 system-ui,sans-serif;margin:0;background:#f6f7f6;color:#111">
-<div style="background:#1cc29f;color:#fff;padding:14px 16px;font-weight:700">Split Tea</div>
+<div style="background:#0e7a63;color:#fff;padding:14px 16px;font-weight:700">Split Tea</div>
 <div style="background:#fff4d6;color:#5a3d00;border-bottom:2px solid #e0b24a;padding:8px 16px;font-weight:600;font-size:14px">📴 Offline</div>
 <div style="max-width:640px;margin:0 auto;padding:20px 16px"><h1 style="font-size:22px;margin:0 0 8px">This page isn't saved on this phone yet</h1>
 <p>Pages you've opened before work offline. This one will too, once you open it with a connection.</p>

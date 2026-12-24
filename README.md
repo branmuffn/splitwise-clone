@@ -24,7 +24,7 @@ Pushing to `main` on GitHub deploys to production automatically.
   Someone already in the group can tap "That's me" instead.
 - **Accounts**: email + password sign up / sign in / sign out, forgot-password email, change password,
   editable display name and default currency.
-- **Groups**: create (auto 6-character join code) or join by code; rename, set a default currency,
+- **Groups**: create (auto 10-character join code; older 6-character codes still work) or join by code; rename, set a default currency,
   regenerate the code, remove settled members (the invite code changes too), leave (must be settled), delete (creator only).
 - **Currencies**: 26, including the Chinese yuan, shown as RMB everywhere (stored as its ISO code CNY). Amounts can be typed with
   a currency mark after the number, the way people write them: 88元, 88 RMB, 1500円, 100€.

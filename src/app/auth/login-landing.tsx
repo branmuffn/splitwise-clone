@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { signIn } from "./actions";
 import { DemoButton } from "./demo-button";
-import { Button, ButtonLink, Card, FormMessage, Input, Label, Logo } from "@/components/ui";
+import { Button, ButtonLink, Card, Chevron, FormMessage, Input, Label, Logo } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
 import { forgetPages } from "@/lib/kept-pages";
 
@@ -29,7 +29,7 @@ export function LoginLanding() {
         <details className="group mt-4 rounded-2xl border border-line bg-surface shadow-sm" open={Boolean(state?.error)}>
           <summary className="cursor-pointer list-none px-5 py-4 text-center text-sm text-gray-600 [&::-webkit-details-marker]:hidden">
             Have an account with an email? <span className="font-semibold text-brand-600">Sign in</span>
-            <span aria-hidden className="ml-1 inline-block text-gray-400 transition group-open:rotate-90">›</span>
+            <Chevron className="ml-1 text-gray-400 transition group-open:rotate-90" />
           </summary>
           <form action={action} onSubmit={submit} className="space-y-4 border-t border-gray-100 px-5 pt-4 pb-5">
             <div>
