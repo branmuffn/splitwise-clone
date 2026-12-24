@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
-import { BackLink, Card, Chevron, SectionTitle, formatDate } from "@/components/ui";
+import { PageTop, Card, Chevron, SectionTitle, formatDate } from "@/components/ui";
 import { CATEGORIES } from "@/lib/categories";
 import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
@@ -80,7 +80,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
   return (
     <>
       <TipEscape />
-      <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name} />
       <div className="flex flex-wrap items-end justify-between gap-3">
         <h1 className="text-2xl font-semibold">Spending charts</h1>
         <nav aria-label="Time range" className="inline-flex rounded-lg bg-gray-100 p-1 text-sm">
@@ -163,7 +163,7 @@ function pct(v: number, total: number) {
 
 function Tile({ label, value, className = "" }: { label: string; value: string; className?: string }) {
   return (
-    <Card className={`p-4 ${className}`}>
+    <Card pad="p-4" className={className}>
       <p className="text-xs text-gray-500">{label}</p>
       <p className="mt-1 break-words hyphens-auto text-xl font-semibold">{value}</p>
     </Card>

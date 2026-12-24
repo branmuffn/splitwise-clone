@@ -26,10 +26,12 @@ export function Logo({ className = "" }: { className?: string }) {
   );
 }
 
-export function Card({ className = "", ...props }: ComponentProps<"div">) {
+// The inner edge is its own prop: a smaller padding in className loses to p-5 in the built CSS, so every list had a second
+// edge of 20 px inside its card (P1, 2026-12-24). Lists use pad="p-0" and their rows bring their own edges.
+export function Card({ pad = "p-5", className = "", ...props }: ComponentProps<"div"> & { pad?: string }) {
   return (
     <div
-      className={`rounded-2xl border border-line bg-surface p-5 shadow-sm ${className}`}
+      className={`rounded-2xl border border-line bg-surface shadow-sm ${pad} ${className}`}
       {...props}
     />
   );
@@ -132,11 +134,22 @@ export function Chevron({ dir = "right", className = "" }: { dir?: "left" | "rig
   );
 }
 
-export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
+function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
   return (
     <Link href={href} prefetch className="tap-pad inline-flex items-center gap-0.5 text-sm font-medium text-brand-600 hover:underline max-sm:-my-2.5 max-sm:py-2.5 max-sm:text-base">
       <Chevron dir="left" /> {children}
     </Link>
+  );
+}
+
+// The first line of every page: the back link, and what belongs at its right (the Live dot). The space to the title or card
+// under it is the same everywhere (2026-12-24: it was tight on some pages and wide on others).
+export function PageTop({ href, back, children }: { href: string; back: React.ReactNode; children?: React.ReactNode }) {
+  return (
+    <div className="mb-2.5 flex items-center justify-between gap-3">
+      <BackLink href={href}>{back}</BackLink>
+      {children}
+    </div>
   );
 }
 

@@ -6,7 +6,7 @@ import { ActionButton } from "@/components/action-button";
 import { GroupTimeZone } from "@/components/group-time-zone";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, BackLink, ButtonLink, Card, Chevron, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
+import { Avatar, PageTop, ButtonLink, Card, Chevron, FormMessage, Input, Label, SectionTitle, Select, formatDate } from "@/components/ui";
 import { simplifiedTransfers, type Transfer } from "@/lib/balances";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { convertBalances, oneCurrencyTransfers, rowAmount, type SettleRow } from "@/lib/convert";
@@ -105,11 +105,10 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <BackLink href="/">All groups</BackLink>
+      <PageTop href="/" back="All groups">
         <LiveRefresh groupId={id} />
         {group.created_by === user.id && <GroupTimeZone groupId={id} />}
-      </div>
+      </PageTop>
       {notice && <FormMessage state={{ message: notice }} />}
 
       <Card className="space-y-4">
@@ -134,7 +133,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
               <Link href={`/groups/${id}/settings#add-person`} className="mt-1.5 -my-2 inline-block py-2 text-sm font-medium text-brand-600 hover:underline">+ Add people by name</Link>
             </div>
           ) : (
-            <ButtonLink href={`/groups/${id}/settings#invite`} variant="secondary" className="self-start px-3 py-1.5 max-sm:py-2">
+            <ButtonLink href={`/groups/${id}/settings#invite`} variant="secondary" className="self-start max-sm:py-2">
               Invite
             </ButtonLink>
           )}
@@ -225,7 +224,7 @@ function Balances({ data, view, empty }: { data: GroupData; view: BalanceView; e
   return (
     <section>
       <SectionTitle>Balances</SectionTitle>
-      <Card className="divide-y divide-gray-100 p-0">
+      <Card pad="p-0" className="divide-y divide-gray-100">
         {members.map((m) => {
           const lines = view.rows.get(m.id) ?? [];
           return (
@@ -265,7 +264,7 @@ function Suggested({ data, view, origin, empty }: { data: GroupData; view: Balan
   return (
     <section>
       <SectionTitle>{view.converted || group.simplify_debts ? "Suggested payments" : "Who owes whom"}</SectionTitle>
-      <Card className="p-0">
+      <Card pad="p-0">
         {view.transfers.length === 0 ? (
           <p className="px-5 py-6 text-center text-gray-500">{empty ? "No expenses yet" : "Everyone is settled up 🎉"}</p>
         ) : (
@@ -284,7 +283,7 @@ function Suggested({ data, view, origin, empty }: { data: GroupData; view: Balan
                   })
                 : null;
               return (
-                <li key={`${t.currency}-${t.from}-${t.to}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3">
+                <li key={`${t.currency}-${t.from}-${t.to}`} className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5">
                   <span className="min-w-0 text-sm">
                     <span className={t.from === user.id ? "font-semibold text-owe" : "font-medium"}>{youOr(t.from)}</span>
                     {t.from === user.id ? " owe " : " owes "}
@@ -430,7 +429,7 @@ function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupDat
           {[...months].map(([month, items]) => (
             <div key={month}>
               <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{month}</p>
-              <Card className="divide-y divide-gray-100 p-0">
+              <Card pad="p-0" className="divide-y divide-gray-100">
                 {items.map((r) => (r.kind === "expense" ? <ExpenseRow key={r.e.id} e={r.e} data={data} /> : (
                   <div key={r.p.id} className="flex items-center gap-3 px-4 py-3">
                     <DateBadge date={r.date} />
@@ -447,7 +446,7 @@ function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupDat
                       label={`Delete payment: ${youOr(r.p.from_user)} paid ${r.p.to_user === user.id ? "you" : youOr(r.p.to_user)} ${formatMoney(r.p.amount_cents, r.p.currency)}`}
                       confirmText="Delete this payment? Balances will change back."
                       variant="ghost"
-                      className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"
+                      className="text-xs max-sm:px-3 max-sm:text-sm"
                       pendingText="…"
                     >
                       Delete

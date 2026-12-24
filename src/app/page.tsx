@@ -115,7 +115,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
         </div>
       ) : (
         <>
-          <Card className="grid grid-cols-2 p-0 text-center">
+          <Card pad="p-0" className="grid grid-cols-2 text-center">
             {/* The line between the two is this box's own: divide-x also drew one right of "You owe" when the Overall row follows. */}
             <div className="border-r border-gray-100 px-4 py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
@@ -143,11 +143,11 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
               friendsLabel={`Friends (${friends.length})`}
               friends={<FriendList friends={friends} />}
               groups={
-              <Card className="divide-y divide-gray-100 p-0">
+              <Card pad="p-0" className="divide-y divide-gray-100">
                 {(groups ?? []).map((g, i) => {
                   const lines = perGroup.get(g.id) ?? [];
                   return (
-                    <Link key={g.id} href={`/groups/${g.id}`} prefetch={i < 6 || undefined} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+                    <Link key={g.id} href={`/groups/${g.id}`} prefetch={i < 6 || undefined} className="flex items-center justify-between gap-3 px-4 py-4 transition sm:px-5 hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
                       <span className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
                           {g.name.charAt(0).toUpperCase()}
@@ -192,9 +192,9 @@ function FriendList({ friends }: { friends: Friend[] }) {
     return <Card className="text-center text-gray-500">No friends yet. People you share a group with show up here.</Card>;
   }
   return (
-    <Card className="divide-y divide-gray-100 p-0">
+    <Card pad="p-0" className="divide-y divide-gray-100">
       {friends.map((f) => (
-        <Link key={f.id} href={`/friends/${f.id}`} className="flex items-center justify-between gap-3 px-5 py-4 transition hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+        <Link key={f.id} href={`/friends/${f.id}`} className="flex items-center justify-between gap-3 px-4 py-4 transition sm:px-5 hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
           <span className="flex min-w-0 items-center gap-3">
             <Avatar name={f.name} id={f.id} size="lg" />
             <span className="min-w-0">

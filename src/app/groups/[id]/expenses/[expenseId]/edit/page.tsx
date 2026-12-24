@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { PageShell } from "@/components/page-shell";
-import { BackLink } from "@/components/ui";
+import { PageTop } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { editDefaults } from "@/lib/expense-input";
 import { joinAnd } from "@/lib/remind";
@@ -46,7 +46,7 @@ async function EditExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/[ex
 
   return (
     <>
-      <BackLink href={`/groups/${id}/expenses/${e.id}`}>Back to expense</BackLink>
+      <PageTop href={`/groups/${id}/expenses/${e.id}`} back="Back to expense" />
       <h1 className="text-2xl font-semibold">Edit expense</h1>
       <ExpenseForm
         action={saveExpense.bind(null, id, e.id)}

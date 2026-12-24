@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { PageShell } from "@/components/page-shell";
-import { BackLink } from "@/components/ui";
+import { PageTop } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { saveExpense } from "../../../expense-actions";
 import { ExpenseForm } from "../../../expense-form";
@@ -20,7 +20,7 @@ async function NewExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/new"
   const { group, members, user } = await loadGroup(id);
   return (
     <>
-      <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name} />
       <h1 className="text-2xl font-semibold">Add an expense</h1>
       <ExpenseForm
         action={saveExpense.bind(null, id, null)}

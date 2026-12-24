@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, BackLink, Card, FormMessage, SectionTitle } from "@/components/ui";
+import { Avatar, PageTop, Card, FormMessage, SectionTitle } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatSignedMoney } from "@/lib/money";
 import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSettings } from "../../actions";
@@ -42,7 +42,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
 
   return (
     <>
-      <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name} />
       <h1 className="text-2xl font-semibold">Group settings</h1>
       {typeof saved === "string" && savedMessages[saved] && <FormMessage state={{ message: savedMessages[saved] + alsoStopped }} />}
 
@@ -69,11 +69,11 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
 
       <section id="members">
         <SectionTitle>Members</SectionTitle>
-        <Card className="divide-y divide-gray-100 p-0">
+        <Card pad="p-0" className="divide-y divide-gray-100">
           {members.map((m) => {
             const bal = owes(m.id);
             return (
-              <div key={m.id} className="flex flex-wrap items-center gap-3 px-5 py-3">
+              <div key={m.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
                 <Avatar name={m.name} id={m.id} />
                 <div className="min-w-0 flex-1">
                   <p className="min-w-0 break-words font-medium leading-snug">
@@ -94,7 +94,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
                     label={`That's me: ${m.name}`}
                     confirmText={`Are you ${m.name}? Everything logged for ${m.name} becomes yours, and ${m.name} disappears from the list.`}
                     variant="secondary"
-                    className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"
+                    className="text-xs max-sm:px-3 max-sm:text-sm"
                     pendingText="Moving…"
                   >
                     That&apos;s me
@@ -106,7 +106,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
                     label={`Remove ${m.name}`}
                     confirmText={`Remove ${m.name} from the group?`}
                     variant="ghost"
-                    className="px-2 py-1 text-xs max-sm:min-h-10 max-sm:px-3 max-sm:text-sm"
+                    className="text-xs max-sm:px-3 max-sm:text-sm"
                     pendingText="Removing…"
                   >
                     Remove
@@ -115,7 +115,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
               </div>
             );
           })}
-          <div className="px-5 py-4">
+          <div className="px-4 py-4 sm:px-5">
             <AddStandInForm action={addStandIn.bind(null, id)} />
           </div>
         </Card>

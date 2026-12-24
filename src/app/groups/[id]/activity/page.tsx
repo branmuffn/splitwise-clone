@@ -3,7 +3,7 @@ import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
 import { PageShell } from "@/components/page-shell";
-import { BackLink, Card } from "@/components/ui";
+import { PageTop, Card } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
 import { createClient } from "@/lib/supabase/server";
@@ -75,19 +75,18 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name}>
         <LiveRefresh groupId={id} />
-      </div>
+      </PageTop>
       <h1 className="text-2xl font-semibold">Activity</h1>
-      <Card className="divide-y divide-gray-100 p-0">
-        {(items ?? []).length === 0 && <p className="px-5 py-6 text-center text-gray-500">No activity yet.</p>}
+      <Card pad="p-0" className="divide-y divide-gray-100">
+        {(items ?? []).length === 0 && <p className="px-4 py-6 sm:px-5 text-center text-gray-500">No activity yet.</p>}
         {(items ?? []).map((item) => {
           const d = item.details as Record<string, unknown>;
           const body = describe(item.kind, item.actor_id, d);
           const expenseId = typeof d.expense_id === "string" && live.has(d.expense_id) ? d.expense_id : null;
           return (
-            <div key={item.id} className="flex gap-3 px-5 py-3">
+            <div key={item.id} className="flex gap-3 px-4 py-3 sm:px-5">
               <span aria-hidden className="text-lg">{icons[item.kind] ?? "•"}</span>
               <div className="min-w-0 flex-1 text-sm">
                 <p className="break-words">

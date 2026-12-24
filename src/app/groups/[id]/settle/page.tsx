@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
-import { BackLink, Card, FormMessage, SectionTitle } from "@/components/ui";
+import { PageTop, Card, FormMessage, SectionTitle } from "@/components/ui";
 import { needsOneCurrencyChoice, oneCurrencyTransfers, rowAmount } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
 import { orderSuggestions, paymentWords } from "@/lib/group-view";
@@ -69,10 +69,9 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name}>
         <LiveRefresh groupId={id} />
-      </div>
+      </PageTop>
       <h1 className="text-2xl font-semibold">Settle up</h1>
       {members.length < 2 ? (
         <Card className="text-gray-500">Invite someone to the group first.</Card>
@@ -94,9 +93,9 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                 </div>
               </div>
             )}
-            <Card className="p-0">
+            <Card pad="p-0">
               {rows.length === 0 ? (
-                <p className="px-5 py-6 text-center text-gray-500">Nothing to settle right now.</p>
+                <p className="px-4 py-6 sm:px-5 text-center text-gray-500">Nothing to settle right now.</p>
               ) : (
                 <ul className="divide-y divide-gray-100">
                   {rows.map((t) => {
@@ -106,7 +105,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                     return (
                       <li
                         key={`${t.currency}-${t.from}-${t.to}`}
-                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3 ${isPicked(t) ? "bg-brand-50" : ""}`}
+                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5 ${isPicked(t) ? "bg-brand-50" : ""}`}
                       >
                         <span className={`min-w-0 break-words text-sm ${mine ? "font-medium" : ""}`}>
                           {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{amount}</span>

@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { isDemoEmail } from "@/lib/demo";
 import { getCurrentUser } from "@/lib/supabase/server";
 import { OfflineBar } from "./offline-bar";
+import { BAR } from "./page-frame";
 import { SessionMark } from "./session-mark";
 import { SignOutForm } from "./sign-out-form";
 import { Button, Logo } from "./ui";
@@ -10,7 +11,7 @@ import { Button, Logo } from "./ui";
 export function AppHeader() {
   return (
     <header className="sticky top-0 z-10 bg-brand-500 text-white shadow-sm">
-      <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+      <div className={`${BAR} flex h-14 items-center justify-between`}>
         <Link href="/">
           <Logo className="[&>span:first-child]:bg-white [&>span:first-child]:text-brand-600" />
         </Link>
@@ -32,7 +33,7 @@ async function DemoBanner() {
   if (!user || !isDemoEmail(user.email)) return null;
   return (
     <div data-demo-banner className="bg-amber-50 text-amber-900">
-      <div className="mx-auto max-w-3xl px-4 py-2 text-xs sm:text-sm">
+      <div className={`${BAR} py-2 text-xs sm:text-sm`}>
         <span className="sm:hidden">👋 <b>Demo account</b> · sample data only.</span>
         <span className="max-sm:hidden">
           👋 <b>You&apos;re in a demo account.</b> Sam and Riley are sample friends, and everything here is a private sandbox:
@@ -72,7 +73,7 @@ async function UserMenu() {
         </Link>
       ) : (
         <SignOutForm forever={isDemoEmail(user.email)}>
-          <Button variant="ghost" className="px-3 py-1.5 text-white hover:bg-white/15">
+          <Button variant="ghost" className="text-white hover:bg-white/15">
             Sign out
           </Button>
         </SignOutForm>

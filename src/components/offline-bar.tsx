@@ -7,6 +7,7 @@ import { hasKeptCopy, keepPage, keptSince, markChanged, nowFresh, saveAhead } fr
 import { isNetworkError } from "@/lib/net-errors";
 import { myQueue, OFFLINE_EVENT, QUEUE_EVENT, removeFromQueue, SEND_EVENT, updateQueued, type QueuedExpense } from "@/lib/offline-queue";
 import type { ExpenseVersion } from "@/lib/save-expense";
+import { BAR } from "./page-frame";
 import { TwoVersions, when } from "./two-versions";
 import { Chevron } from "./ui";
 
@@ -222,7 +223,7 @@ export function OfflineBar() {
           data-offline-strip
           className={`flex w-full items-center gap-2 border-b-2 border-amber-400 bg-amber-50 text-left font-semibold text-amber-900 ${folded ? "min-h-[22px] py-0.5 text-xs" : "py-2 text-sm"}`}
         >
-          <span className="mx-auto flex w-full max-w-3xl items-center gap-2 px-4">
+          <span className={`${BAR} flex items-center gap-2`}>
             <span className="min-w-0 flex-1">
               {folded
                 ? <>{slow ? "⏳ Slow connection" : "📴 Offline"}{waiting ? ` · ${waiting} waiting` : ""}</>
@@ -236,7 +237,7 @@ export function OfflineBar() {
         </button>
       ) : back || note ? (
         <div role="status" data-offline-strip className={`border-b-2 py-2 text-sm font-semibold ${note && !back ? "border-amber-400 bg-amber-50 text-amber-900" : "border-green-600 bg-green-50 text-green-900"}`}>
-          <div className="mx-auto flex max-w-3xl items-center gap-2 px-4">
+          <div className={`${BAR} flex items-center gap-2`}>
             <span className="flex-1">{back ? `✓ Back online${sent ? ` · ${sent} ${sent === 1 ? "change" : "changes"} sent` : ""}` : note}</span>
             {note && !back && <button type="button" className="underline" onClick={() => setNote("")}>OK</button>}
           </div>

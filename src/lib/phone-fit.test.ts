@@ -45,7 +45,7 @@ test("V2-3: the month chart fits the card and shows one letter per month on phon
 });
 
 test("V2-4: suggested payments let Remind / Mark paid drop under the name", () => {
-  assert.match(group, /className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-5 py-3"/);
+  assert.match(group, /className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-(4|5) py-3/);
 });
 
 test("a plus or minus sign is never glued to an amount by hand (it could break onto its own line)", () => {

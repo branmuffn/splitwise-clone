@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { OwedLines } from "@/components/owed-lines";
 import { PageShell } from "@/components/page-shell";
 import { RemindButton } from "@/components/remind-button";
-import { Avatar, BackLink, Card, SectionTitle } from "@/components/ui";
+import { Avatar, PageTop, Card, SectionTitle } from "@/components/ui";
 import { loadFriends } from "@/lib/friend-data";
 import type { Line } from "@/lib/friends";
 import { formatMoney, toDecimalString } from "@/lib/money";
@@ -43,7 +43,7 @@ async function FriendDetail({ params }: Pick<PageProps<"/friends/[id]">, "params
 
   return (
     <>
-      <BackLink href="/?tab=friends">Friends</BackLink>
+      <PageTop href="/?tab=friends" back="Friends" />
       <Card className="space-y-3">
         <div className="flex items-center gap-3.5">
           <Avatar name={f.name} id={f.id} size="lg" />
@@ -66,7 +66,7 @@ async function FriendDetail({ params }: Pick<PageProps<"/friends/[id]">, "params
 
       <section>
         <SectionTitle>By group</SectionTitle>
-        <Card className="divide-y divide-gray-100 p-0">
+        <Card pad="p-0" className="divide-y divide-gray-100">
           {f.groups.map((g) => {
             const owedToMe = g.lines.filter((l) => l.cents > 0);
             const iOwe = g.lines.filter((l) => l.cents < 0);
@@ -79,7 +79,7 @@ async function FriendDetail({ params }: Pick<PageProps<"/friends/[id]">, "params
                   })
                 : null;
             return (
-              <div key={g.groupId} className="px-5 py-4">
+              <div key={g.groupId} className="px-4 py-4 sm:px-5">
                 <div className="flex items-start justify-between gap-3">
                   <span className="min-w-0">
                     <Link href={`/groups/${g.groupId}`} className="block break-words hyphens-auto font-medium hover:underline pointer-coarse:-my-2 pointer-coarse:py-2">{g.groupName}</Link>

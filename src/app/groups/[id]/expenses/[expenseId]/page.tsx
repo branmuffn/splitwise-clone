@@ -5,7 +5,7 @@ import { ActionButton } from "@/components/action-button";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, BackLink, ButtonLink, Card, FormMessage, SectionTitle, formatDate } from "@/components/ui";
+import { Avatar, PageTop, ButtonLink, Card, FormMessage, SectionTitle, formatDate } from "@/components/ui";
 import { categoryOf } from "@/lib/categories";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";
@@ -56,10 +56,9 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
 
   return (
     <>
-      <div className="flex items-center justify-between">
-        <BackLink href={`/groups/${id}`}>{group.name}</BackLink>
+      <PageTop href={`/groups/${id}`} back={group.name}>
         <LiveRefresh groupId={id} />
-      </div>
+      </PageTop>
       {sp.receipt === "failed" && <FormMessage state={{ error: "The expense was saved, but the receipt couldn't be uploaded. Try again from Edit." }} />}
       {sp.stopped && <FormMessage state={{ message: "This expense will no longer repeat." }} />}
 
@@ -82,7 +81,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
                 ? <>🔁 Set to repeat {repeatLabel}, but someone in it left the group. Stop repeating it, so nobody is charged by mistake.</>
                 : <>🔁 Repeats {repeatLabel}. New copies are added automatically.</>}
             </span>
-            <ActionButton action={stopRepeating.bind(null, id, e.id)} confirmText="Stop repeating this expense? Copies already added stay." variant="ghost" className="px-2 py-1 text-xs" pendingText="…">
+            <ActionButton action={stopRepeating.bind(null, id, e.id)} confirmText="Stop repeating this expense? Copies already added stay." variant="ghost" className="text-xs" pendingText="…">
               Stop repeating
             </ActionButton>
           </div>
@@ -117,15 +116,15 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
 
       <section>
         <SectionTitle>{splitHeading(e.split_type)}</SectionTitle>
-        <Card className="divide-y divide-gray-100 p-0">
-          <div className="flex items-center gap-3 px-5 py-3">
+        <Card pad="p-0" className="divide-y divide-gray-100">
+          <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
             <Avatar name={nameOf(e.paid_by)} id={e.paid_by} />
             <span className="flex-1">
               <span className="font-medium">{youOr(e.paid_by)}</span> paid {formatMoney(e.amount_cents, e.currency)}
             </span>
           </div>
           {e.splits.map((s) => (
-            <div key={s.user_id} className="flex items-center gap-3 px-5 py-3 pl-12">
+            <div key={s.user_id} className="flex items-center gap-3 py-3 pr-4 pl-12 sm:pr-5">
               <Avatar name={nameOf(s.user_id)} id={s.user_id} size="sm" />
               <span className="flex-1 text-sm">
                 {youOr(s.user_id)} {s.user_id === user.id ? "owe" : "owes"}{" "}
@@ -139,9 +138,9 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
       {e.split_type === "itemized" && details.items && (
         <section>
           <SectionTitle>Items</SectionTitle>
-          <Card className="divide-y divide-gray-100 p-0 text-sm">
+          <Card pad="p-0" className="divide-y divide-gray-100 text-sm">
             {details.items.map((item, i) => (
-              <div key={i} className="flex justify-between gap-3 px-5 py-2.5">
+              <div key={i} className="flex justify-between gap-3 px-4 py-2.5 sm:px-5">
                 <span className="min-w-0">
                   <span className="font-medium">{item.name || `Item ${i + 1}`}</span>
                   <span className="block text-xs text-gray-500">{item.user_ids.map((u, n) => (n ? youMid(u) : youOr(u))).join(", ")}</span>
@@ -149,8 +148,8 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
                 <span className="shrink-0 tabular-nums">{formatMoney(item.price_cents, e.currency)}</span>
               </div>
             ))}
-            {!!details.tax_cents && <div className="flex justify-between px-5 py-2.5 text-gray-600"><span>Tax</span><span className="tabular-nums">{formatMoney(details.tax_cents, e.currency)}</span></div>}
-            {!!details.tip_cents && <div className="flex justify-between px-5 py-2.5 text-gray-600"><span>Tip</span><span className="tabular-nums">{formatMoney(details.tip_cents, e.currency)}</span></div>}
+            {!!details.tax_cents && <div className="flex justify-between px-4 py-2.5 sm:px-5 text-gray-600"><span>Tax</span><span className="tabular-nums">{formatMoney(details.tax_cents, e.currency)}</span></div>}
+            {!!details.tip_cents && <div className="flex justify-between px-4 py-2.5 sm:px-5 text-gray-600"><span>Tip</span><span className="tabular-nums">{formatMoney(details.tip_cents, e.currency)}</span></div>}
           </Card>
         </section>
       )}
@@ -194,7 +193,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
                 <p className="whitespace-pre-wrap break-words text-sm">{c.body}</p>
               </div>
               {c.user_id === user.id && (
-                <ActionButton action={deleteComment.bind(null, id, e.id, c.id)} label={`Delete comment: ${excerpt(c.body)}`} confirmText="Delete this comment?" variant="ghost" className="px-2 py-1 text-xs" pendingText="…">
+                <ActionButton action={deleteComment.bind(null, id, e.id, c.id)} label={`Delete comment: ${excerpt(c.body)}`} confirmText="Delete this comment?" variant="ghost" className="text-xs" pendingText="…">
                   Delete
                 </ActionButton>
               )}

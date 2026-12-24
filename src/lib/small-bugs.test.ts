@@ -30,3 +30,21 @@ test("no form sends the same hidden field twice", () => {
     assert.equal(new Set(names).size, names.length, `${f}: ${names}`);
   }
 });
+
+// P1 (2026-12-24): p-0 on a Card and px-2 on a Button never worked: the built CSS puts p-5 and px-4 later, so they win.
+test("no Card or button gets a padding in className that its own padding overrules", () => {
+  const bad: string[] = [];
+  for (const { f, s } of files) {
+    for (const [, tag, a, b] of s.matchAll(/<(Card|Button|ButtonLink|ActionButton)\b[^<]*?className=(?:"([^"]*)"|\{`([^`]*)`\})/g)) {
+      for (const c of (a ?? b).split(/\s+/)) {
+        const m = /^(p|px|py)-([\d.]+)$/.exec(c);
+        if (m && (tag === "Card" || m[1] === "p" || Number(m[2]) < (m[1] === "px" ? 4 : 2.5))) bad.push(`${f}: <${tag}> ${c}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, [], 'use <Card pad="...">, or drop it');
+});
+
+test("the back link sits in PageTop on every page, so the space under it is the same", () => {
+  assert.deepEqual(where(/<BackLink\b/).filter((f) => f !== "components/ui.tsx"), []);
+});
