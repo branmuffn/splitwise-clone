@@ -121,14 +121,14 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
         <Card pad="p-0" className="divide-y divide-gray-100">
           <div className="flex items-center gap-3 px-4 py-3 sm:px-5">
             <Avatar name={nameOf(e.paid_by)} id={e.paid_by} />
-            <span className="flex-1">
+            <span className="min-w-0 flex-1 break-words">
               <span className="font-medium">{youOr(e.paid_by)}</span> paid {formatMoney(e.amount_cents, e.currency)}
             </span>
           </div>
           {e.splits.map((s) => (
             <div key={s.user_id} className="flex items-center gap-3 py-3 pr-4 pl-12 sm:pr-5">
               <Avatar name={nameOf(s.user_id)} id={s.user_id} size="sm" />
-              <span className="flex-1 text-sm">
+              <span className="min-w-0 flex-1 break-words text-sm">
                 {youOr(s.user_id)} {s.user_id === user.id ? "owe" : "owes"}{" "}
                 <span className="font-semibold">{formatMoney(s.share_cents, e.currency)}</span>
               </span>

@@ -26,9 +26,6 @@ export default function SettlePage({ params, searchParams }: PageProps<"/groups/
   );
 }
 
-// Computers start with the form open. Before the page is drawn, so it never jumps open (SettleForm does the same after a tap).
-const OPEN_WIDE = `if(matchMedia("(min-width:64rem)").matches)document.querySelectorAll("[data-settle-form] details").forEach(function(d){d.open=true})`;
-
 async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/settle">, "params" | "searchParams">) {
   const { id } = await params;
   const sp = await searchParams;
@@ -147,7 +144,6 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
             defaults={{ from, to, amount: formAmount, currency, date: today }}
             open={Boolean(picked && !pickedRow && !stale)}
           />
-          <script dangerouslySetInnerHTML={{ __html: OPEN_WIDE }} />
           </div>
           </div>
         </>

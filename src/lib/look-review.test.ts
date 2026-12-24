@@ -113,3 +113,10 @@ test("the split stands after the amount and before More details, and the bar out
   const order = ["TWO.half", 'htmlFor="amount"', ">Split</h2>", 'title="More details"', "<SaveBar>"].map((x) => form.lastIndexOf(x));
   assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });
+
+test("the script that opens the payment form on a computer comes with the form itself, after what it opens", () => {
+  // In the page it ran before the server had sent the form: loaded directly, the form stayed shut (2026-12-24).
+  const form = read("../app/groups/settle-form.tsx");
+  assert.ok(form.indexOf("</FoldCard>") > 0 && form.indexOf("__html: OPEN_WIDE") > form.indexOf("</FoldCard>"));
+  assert.doesNotMatch(read("../app/groups/[id]/settle/page.tsx"), /OPEN_WIDE|<script/);
+});

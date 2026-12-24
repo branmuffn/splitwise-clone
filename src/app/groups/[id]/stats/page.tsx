@@ -285,7 +285,7 @@ function DataTable({ head, rows }: { head: string[]; rows: string[][] }) {
         </thead>
         <tbody className="divide-y divide-gray-100">
           {rows.map((r) => (
-            <tr key={r[0]}>{r.map((c, i) => <td key={i} className={`py-1.5 ${i ? "text-right tabular-nums" : ""}`}>{c}</td>)}</tr>
+            <tr key={r[0]}>{r.map((c, i) => <td key={i} className={`py-1.5 ${i ? "pl-2 text-right tabular-nums" : ""}`}>{i ? c : <span className="block min-w-20 [overflow-wrap:anywhere]">{c}</span>}</td>)}</tr>
           ))}
         </tbody>
       </table>

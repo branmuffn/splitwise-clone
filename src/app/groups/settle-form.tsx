@@ -8,6 +8,10 @@ import { CURRENCIES, currencyLabel } from "@/lib/money";
 
 type Member = { id: string; name: string };
 
+// Computers start with the form open. Before the page is drawn, so it never jumps open. It stands inside the form: the server may
+// send the form a moment after the rest of the page, and a script in the page itself then found nothing to open (2026-12-24).
+const OPEN_WIDE = `if(matchMedia("(min-width:64rem)").matches)document.querySelectorAll("[data-settle-form] details").forEach(function(d){d.open=true})`;
+
 export function SettleForm({
   action: recordAction,
   members,
@@ -24,7 +28,7 @@ export function SettleForm({
 }) {
   const { state, formAction: action, pending, submit } = useSafeAction(recordAction);
   // Folded until it is needed (P4, 2026-12-24): most payments are one tap in the list above. With an error it stays open.
-  // Computers have room for it beside the list, so there it starts open (P8; the page itself opens it before it is drawn).
+  // Computers have room for it beside the list, so there it starts open (P8; the script below opens it before it is drawn).
   const [open, setOpen] = useState(() => startOpen || Boolean(state?.error) || (typeof window !== "undefined" && window.matchMedia("(min-width: 64rem)").matches));
   const [date, setDate] = useState(defaults.date);
   useEffect(() => {
@@ -83,6 +87,7 @@ export function SettleForm({
           {pending ? "Saving…" : "Record payment"}
         </Button>
       </FoldCard>
+      <script dangerouslySetInnerHTML={{ __html: OPEN_WIDE }} />
     </form>
   );
 }
