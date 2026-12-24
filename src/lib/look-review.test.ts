@@ -4,6 +4,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { filterTags, parseFilters } from "./filters.ts";
 import { firstRows, paymentLine } from "./group-view.ts";
+import { splitSummary } from "./split-summary.ts";
+import { computeSplit } from "./splits.ts";
 
 const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 const group = read("../app/groups/[id]/page.tsx");
@@ -52,4 +54,27 @@ test("P3: with groups, one button opens both forms; without, both stand on the p
   assert.ok(button.includes("<CreateGroupForm") && button.includes("<JoinGroupForm"));
   assert.match(sheet, /e\.target === e\.currentTarget\) close\(\)/); // a tap outside closes it (Esc comes with <dialog>)
   assert.match(sheet, /aria-label="Close"/);
+});
+
+test("P5: the bar says what the split comes to", () => {
+  const say = (type: Parameters<typeof splitSummary>[0]["type"], amount: number, values: Record<string, string> = {}, ids = ["me", "sam", "riley"]) => {
+    const r = computeSplit(type, amount, "USD", ids, new Set(ids), values);
+    const s = splitSummary({ type, amount, currency: "USD", shares: r.ok ? r.shares : [], people: ids.length, me: "me", error: r.ok ? "" : r.error });
+    return `${s.main} | ${s.sub}${s.wrong ? " !" : ""}`;
+  };
+  assert.equal(say("equal", 8400), "$28.00 each | 3 people, equally");
+  assert.equal(say("equal", 1000), "$3.33 to $3.34 each | 3 people, equally");
+  assert.equal(say("equal", 1), "$0.00 to $0.01 each | 3 people, equally");
+  assert.equal(say("equal", 500, {}, ["me"]), "$5.00 | 1 person, equally");
+  assert.equal(say("equal", 0), "$0.00 | Type an amount");
+  assert.equal(say("percent", 10000, { me: "25", sam: "75" }), "Your part $25.00 | of $100.00, by %");
+  assert.equal(say("exact", 5000, { sam: "50" }), "Your part $0.00 | of $50.00, by amount");
+  assert.equal(say("exact", 5000, { sam: "20" }), "Not ready yet | $30.00 left to assign. !");
+});
+
+test("P5: the save button and the error after saving stand in the bar, on the add and the edit page", () => {
+  const form = read("../app/groups/expense-form.tsx");
+  const bar = form.slice(form.indexOf("<SaveBar>"), form.indexOf("</SaveBar>"));
+  assert.ok(bar.includes("<FormMessage state={state} />") && bar.includes('type="submit"'));
+  assert.match(read("../app/layout.tsx"), /interactiveWidget: "resizes-content"/); // keeps it above the phone keyboard
 });

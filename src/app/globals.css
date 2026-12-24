@@ -148,6 +148,7 @@ header :focus-visible:not([data-demo-banner] *) { outline: 2px solid #fff; outli
 html[data-kbd] { scroll-padding-top: 4.5rem }
 html[data-kbd]:has([data-demo-banner]) { scroll-padding-top: 8.5rem }
 @media (width < 40rem) { html[data-kbd] { scroll-padding-bottom: 6rem } }
+html[data-kbd]:has([data-save-bar]) { scroll-padding-bottom: 6rem } /* the expense form's bar stays on larger screens too */
 
 /* While a field is in use on a phone, the round + button steps aside: with the keyboard open it would cover the form (P2, P5,
    2026-12-24; layout.tsx lets the page shrink above the keyboard). */

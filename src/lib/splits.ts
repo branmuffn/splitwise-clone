@@ -5,19 +5,20 @@ import { formatMoney, parseAmount, toDecimalString } from "./money.ts";
 
 export type SplitType = "equal" | "exact" | "percent" | "shares" | "itemized";
 // Second look (Brian, 2026-12-16): plain labels that match each other ("Exact" and "Shares" weren't obvious to a new user),
-// and one short line under the tabs that says what the picked type does.
-export const SPLIT_TYPES: { value: SplitType; label: string; hint: string }[] = [
-  { value: "equal", label: "Equally", hint: "Everyone ticked pays the same part." },
-  { value: "exact", label: "By amount", hint: "Type how much each person pays." },
-  { value: "percent", label: "By %", hint: "Type each person's part in %. They add up to 100%." },
-  { value: "shares", label: "By shares", hint: "2 shares pays twice as much as 1 share." },
-  { value: "itemized", label: "By item", hint: "Add each item and tick who had it." },
+// and one short line under the tabs that says what the picked type does. P5 (2026-12-24): shorter labels, so all five fit on
+// one line of a phone; `how` is the full wording for the heading on the expense page.
+export const SPLIT_TYPES: { value: SplitType; label: string; how: string; hint: string }[] = [
+  { value: "equal", label: "Equally", how: "equally", hint: "Everyone ticked pays the same part." },
+  { value: "exact", label: "Amount", how: "by amount", hint: "Type how much each person pays." },
+  { value: "percent", label: "%", how: "by %", hint: "Type each person's part in %. They add up to 100%." },
+  { value: "shares", label: "Shares", how: "by shares", hint: "2 shares pays twice as much as 1 share." },
+  { value: "itemized", label: "Items", how: "by item", hint: "Add each item and tick who had it." },
 ];
 
 // Heading on the expense page: "Split equally", "Split by amount", "Split by shares" (was "Split exact", "Split shares").
 export function splitHeading(type: string): string {
   const t = SPLIT_TYPES.find((x) => x.value === type);
-  return t ? `Split ${t.label.charAt(0).toLowerCase()}${t.label.slice(1)}` : "Split";
+  return t ? `Split ${t.how}` : "Split";
 }
 
 export type Share = { user_id: string; share_cents: number };

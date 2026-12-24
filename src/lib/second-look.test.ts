@@ -57,17 +57,16 @@ test("point 2: the summary says Today, otherwise the date", () => {
 
 test("point 2: Description, Amount, Paid by and Split come before More details, which holds the rest", () => {
   const at = (s: string) => form.indexOf(s);
-  for (const f of ['id="description"', 'id="amount"', 'id="paid_by"', 'aria-label="Split type"']) assert.ok(at(f) > 0 && at(f) < at("<details"), f);
+  for (const f of ['id="description"', 'id="amount"', 'id="paid_by"', 'aria-label="Split type"']) assert.ok(at(f) > 0 && at(f) < at("<FoldCard"), f);
   for (const f of ['id="category"', 'id="expense_date"', 'id="repeat_interval"', 'id="notes"', 'id="receipt"']) {
-    assert.ok(at(f) > at("<details") && at(f) < at("</details>"), f);
+    assert.ok(at(f) > at("<FoldCard") && at(f) < at("</FoldCard>"), f);
   }
   // A required field hidden in a closed section would block saving without a word.
   assert.doesNotMatch(form, /id="expense_date"[^>]*required/);
-  assert.match(form, /\[&::-webkit-details-marker\]:hidden/);
 });
 
 test("point 3: plain split labels, a hint for each, and a matching heading", () => {
-  assert.deepEqual(SPLIT_TYPES.map((t) => t.label), ["Equally", "By amount", "By %", "By shares", "By item"]);
+  assert.deepEqual(SPLIT_TYPES.map((t) => t.label), ["Equally", "Amount", "%", "Shares", "Items"]);
   for (const t of SPLIT_TYPES) assert.ok(t.hint.length > 0 && t.hint.length <= 60, t.value);
   assert.equal(splitHeading("equal"), "Split equally");
   assert.equal(splitHeading("exact"), "Split by amount");

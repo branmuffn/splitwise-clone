@@ -148,14 +148,29 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   and Receipt fold into "More details" (`<details>`), open by itself when editing an expense that uses them
   (`moreDetailsInUse` in `src/lib/expense-details.ts`) or when the save error is about one of them. The date field is not
   `required` (a hidden required field blocks saving silently); the server says "Choose a date."
-- **Split labels:** "Equally / By amount / By % / By shares / By item" with a one-line `hint` each (`SPLIT_TYPES`), the
+- **Split labels** (shorter since P5, 2026-12-24): "Equally / Amount / % / Shares / Items" with a one-line `hint` each (`SPLIT_TYPES`), the
   expense page heading is `splitHeading()` ("Split by amount"). Itemized chips and the remove button have `tap-pad`.
 - **Settle up:** one name. The page is "Settle up"; suggested payments come first (yours first, the one a link picked at
-  the very top) with one-tap "Mark as paid" (`MarkPaidButton`, same `recordPayment`); the free form is under "Record a
+  the very top) with one-tap "Mark as paid" (`MarkPaidButton`, same `recordPayment`); the free form is folded under "Record a
   different payment" and starts empty unless a link picked a payment. The group page's "Record" is "Mark paid".
   E2E tests pick the free form with the `note` field (the Mark as paid rows have none).
 - **Invite:** the full invite block shows only while someone added by name hasn't joined; otherwise one small "Invite"
   button to Settings (`#invite`). Rules in `src/lib/group-view.ts`; guarded by `src/lib/second-look.test.ts`.
+
+## The layout since 2026-12-24 (Brian picked P1 to P6)
+
+- **Lists use the full card:** `<Card pad="p-0">`, rows bring `px-4` (`sm:px-5`). Never put a padding in `className` of a Card, or a
+  smaller one on a Button: it loses in the built CSS (guarded by `small-bugs.test.ts`).
+- **Page frame:** `src/components/page-frame.ts`. The green bar is 1160 px wide on every page; the page itself is 768, or 1160 with
+  `<PageShell wide>` (so far only the group page, and its `loading.tsx`). First line of a page: `<PageTop href back>`, never a bare back link.
+- **A payment is one row** (`payment-row.tsx`): the other person's name, "owes you $20.00" under it, buttons at the right that
+  drop under it when they don't fit. Same on the group page and Settle up. Own ones first, a long list folds ("Show 4 more").
+- **Group page:** one set of links in three layouts (phone, tablet, computer from 1024 px). Phones: balances fold open under "Who owes
+  whom" ("Everyone's balances"), Search and CSV are icons, filters in use are tags. Computers: expenses left, money right.
+- **Home:** "+ New group" opens a `Sheet` (`sheet.tsx`: bottom on phones, middle on computers; Esc, tap outside, cross) with
+  both forms. No groups yet: both forms stand on the page.
+- **Expense form:** `SaveBar` (`save-bar.tsx`) keeps the result (`splitSummary`) and the button in sight, above the phone keyboard; the
+  error after saving stands in it. The round + button hides while a field is in use.
 
 ## Accessibility rules (2026-12-08, PR #1; no visible change)
 

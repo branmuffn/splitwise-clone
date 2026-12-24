@@ -4,7 +4,8 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Announce } from "@/components/announce";
 import { TwoVersions } from "@/components/two-versions";
-import { Avatar, Button, Card, Chevron, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
+import { SaveBar } from "@/components/save-bar";
+import { Avatar, Button, Card, FoldCard, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
 import { CATEGORIES, categoryOf } from "@/lib/categories";
 import { dayLabel, moreDetailsInUse } from "@/lib/expense-details";
@@ -15,6 +16,7 @@ import { CURRENCIES, currencyLabel, formatMoney, parseAmount, shownCode, toDecim
 import { addToQueue, isOffline, readQueue, removeFromQueue, type QueuedExpense } from "@/lib/offline-queue";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 import type { ExpenseVersion } from "@/lib/save-expense";
+import { splitSummary } from "@/lib/split-summary";
 import { computeItemized, computeSplit, fillRemainder, SPLIT_TYPES, type SplitType } from "@/lib/splits";
 import type { ExpenseFormState } from "./expense-actions";
 
@@ -241,6 +243,11 @@ function Form({
   const stored = left && sameMoney(now, defaults, ids) ? left.shares : null;
   const shareOf = (id: string) => (stored ? (stored[id] ?? 0) : preview.ok ? (preview.shares.find((s) => s.user_id === id)?.share_cents ?? 0) : null);
   const splitError = !stored && (amount > 0 || itemized) && !preview.ok ? preview.error : "";
+  const result = splitSummary({
+    type: splitType, amount, currency, me: currentUserId, error: splitError,
+    shares: stored ? Object.entries(stored).map(([user_id, share_cents]) => ({ user_id, share_cents })) : preview.ok ? preview.shares : [],
+    people: stored ? Object.values(stored).filter(Boolean).length : included.size,
+  });
 
   const locked = left ? "opacity-60" : "";
   const fillEvenly = () => {
@@ -324,11 +331,11 @@ function Form({
             </button>
           )}
         </div>
-        <div role="radiogroup" aria-label="Split type" aria-describedby="split-hint" className="grid grid-cols-3 gap-1 rounded-lg bg-gray-100 p-1 sm:grid-cols-5">
+        <div role="radiogroup" aria-label="Split type" aria-describedby="split-hint" className="flex flex-wrap gap-0.5 rounded-lg bg-gray-100 p-1">
           {SPLIT_TYPES.map((t) => (
             <label
               key={t.value}
-              className={`cursor-pointer rounded-md px-2 py-1.5 text-center text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${
+              className={`flex-auto cursor-pointer rounded-md px-1.5 py-2 text-center text-sm font-medium transition has-focus-visible:ring-2 has-focus-visible:ring-field-focus ${
                 splitType === t.value ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600 hover:text-gray-900"
               }`}
             >
@@ -476,86 +483,77 @@ function Form({
 
       {/* Second look point 2: Category, Date, Repeat, Notes and Receipt fold into one section, so the usual expense is
           Description, Amount, Paid by, Split and the button. Closed, its fields still go with the form. */}
-      <details
+      <FoldCard
+        title="More details"
+        sub={<>
+          {dayLabel(date, today)} · {categoryOf(category).label}
+          {repeat !== "none" && <> · {REPEAT_OPTIONS.find((o) => o.value === repeat)?.label}</>}
+        </>}
         open={moreOpen}
-        onToggle={(e) => setMoreOpen(e.currentTarget.open)}
-        className="group rounded-2xl border border-line bg-surface shadow-sm"
+        onOpen={setMoreOpen}
       >
-        <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
-          <span className="min-w-0">
-            <span className="block font-semibold">More details</span>
-            <span className="block break-words text-sm text-gray-500">
-              {dayLabel(date, today)} · {categoryOf(category).label}
-              {repeat !== "none" && <> · {REPEAT_OPTIONS.find((o) => o.value === repeat)?.label}</>}
-            </span>
-          </span>
-          <Chevron dir="down" className="text-gray-400 transition group-open:rotate-180" />
-        </summary>
-        <div className="space-y-4 border-t border-gray-100 px-5 py-4">
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div>
-              <Label htmlFor="category">Category</Label>
-              <Select id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
-                {CATEGORIES.map((c) => (
-                  <option key={c.value} value={c.value}>{c.icon} {c.label}</option>
-                ))}
-              </Select>
-            </div>
-            <div>
-              {/* Not "required": a required field inside a closed section can't be shown, and the browser would block the
-                  save without saying why. The server answers "Choose a date." instead, and the section opens. */}
-              <Label htmlFor="expense_date">Date</Label>
-              <Input id="expense_date" name="expense_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
-            </div>
-            <div>
-              <Label htmlFor="repeat_interval">Repeat</Label>
-              <Select id="repeat_interval" name="repeat_interval" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
-                {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
-              </Select>
-            </div>
+        <div className="grid gap-3 sm:grid-cols-2">
+          <div>
+            <Label htmlFor="category">Category</Label>
+            <Select id="category" name="category" value={category} onChange={(e) => setCategory(e.target.value)}>
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>{c.icon} {c.label}</option>
+              ))}
+            </Select>
           </div>
           <div>
-            <Label htmlFor="notes">Notes (optional)</Label>
-            <Textarea id="notes" name="notes" defaultValue={defaults.notes} rows={2} maxLength={1000} />
+            {/* Not "required": a required field inside a closed section can't be shown, and the browser would block the
+                save without saying why. The server answers "Choose a date." instead, and the section opens. */}
+            <Label htmlFor="expense_date">Date</Label>
+            <Input id="expense_date" name="expense_date" type="date" value={date} onChange={(e) => setDate(e.target.value)} />
           </div>
           <div>
-            <Label htmlFor="receipt">Receipt photo or PDF (optional)</Label>
-            <input
-              id="receipt"
-              name="receipt"
-              type="file"
-              accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
-              className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
-              onChange={async (e) => {
-                const input = e.currentTarget;
-                const file = input.files?.[0];
-                if (!file) return setReceiptNote("");
-                const small = await shrinkImage(file);
-                if (small !== file) {
-                  const dt = new DataTransfer();
-                  dt.items.add(small);
-                  input.files = dt.files;
-                }
-                setReceiptNote(
-                  small.size > MAX_RECEIPT_BYTES
-                    ? "That file is over 4 MB. Please choose a smaller one."
-                    : `${small.name} · ${(small.size / 1024).toFixed(0)} KB${small !== file ? " (resized)" : ""}`,
-                );
-              }}
-            />
-            <Announce text={receiptNote} />
-            {receiptNote && <p className="mt-1 text-xs text-gray-500">{receiptNote}</p>}
-            {defaults.hasReceipt && (
-              <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
-                <input type="checkbox" name="remove_receipt" className="h-4 w-4 accent-brand-500" />
-                Remove the current receipt
-              </label>
-            )}
+            <Label htmlFor="repeat_interval">Repeat</Label>
+            <Select id="repeat_interval" name="repeat_interval" value={repeat} onChange={(e) => setRepeat(e.target.value)}>
+              {REPEAT_OPTIONS.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
+            </Select>
           </div>
         </div>
-      </details>
+        <div>
+          <Label htmlFor="notes">Notes (optional)</Label>
+          <Textarea id="notes" name="notes" defaultValue={defaults.notes} rows={2} maxLength={1000} />
+        </div>
+        <div>
+          <Label htmlFor="receipt">Receipt photo or PDF (optional)</Label>
+          <input
+            id="receipt"
+            name="receipt"
+            type="file"
+            accept="image/jpeg,image/png,image/webp,image/gif,application/pdf"
+            className="block w-full text-sm text-gray-600 file:mr-3 file:rounded-lg file:border-0 file:bg-brand-50 file:px-3 file:py-2 file:text-sm file:font-semibold file:text-brand-700 hover:file:bg-brand-100"
+            onChange={async (e) => {
+              const input = e.currentTarget;
+              const file = input.files?.[0];
+              if (!file) return setReceiptNote("");
+              const small = await shrinkImage(file);
+              if (small !== file) {
+                const dt = new DataTransfer();
+                dt.items.add(small);
+                input.files = dt.files;
+              }
+              setReceiptNote(
+                small.size > MAX_RECEIPT_BYTES
+                  ? "That file is over 4 MB. Please choose a smaller one."
+                  : `${small.name} · ${(small.size / 1024).toFixed(0)} KB${small !== file ? " (resized)" : ""}`,
+              );
+            }}
+          />
+          <Announce text={receiptNote} />
+          {receiptNote && <p className="mt-1 text-xs text-gray-500">{receiptNote}</p>}
+          {defaults.hasReceipt && (
+            <label className="mt-2 flex items-center gap-2 text-sm text-gray-600">
+              <input type="checkbox" name="remove_receipt" className="h-4 w-4 accent-brand-500" />
+              Remove the current receipt
+            </label>
+          )}
+        </div>
+      </FoldCard>
 
-      <FormMessage state={state} />
       {clash && lastSent && (
         <TwoVersions
           offline={false}
@@ -570,9 +568,20 @@ function Form({
           onLater={() => setPutOff(clash)}
         />
       )}
-      <Button type="submit" disabled={pending || kept || Boolean(left?.payer)} className="w-full py-3 text-base">
-        {pending || kept ? "Saving…" : expenseId ? "Save changes" : "Add expense"}
-      </Button>
+      {/* What it comes to and the button, always in sight (P5, 2026-12-24). An error after saving stands here too, so it is
+          seen wherever the page was scrolled to. */}
+      <SaveBar>
+        <FormMessage state={state} />
+        <div className="flex items-center justify-between gap-3">
+          <p className="min-w-0 text-xs leading-snug text-gray-500 sm:text-sm">
+            <span className="block break-words text-base font-semibold text-[var(--app-text)] tabular-nums">{result.main}</span>
+            <span className={result.wrong ? "text-owe" : ""}>{result.sub}</span>
+          </p>
+          <Button type="submit" disabled={pending || kept || Boolean(left?.payer)} className="min-h-12 min-w-[10rem] shrink-0 text-base sm:min-w-56">
+            {pending || kept ? "Saving…" : expenseId ? "Save changes" : "Add expense"}
+          </Button>
+        </div>
+      </SaveBar>
     </form>
   );
 }

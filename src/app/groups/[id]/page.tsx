@@ -118,7 +118,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
       <Card pad="px-4 pt-3.5 sm:p-5">
         <div className="max-sm:grid max-sm:grid-cols-[minmax(0,1fr)_auto] max-sm:gap-x-3 sm:space-y-4 lg:flex lg:items-center lg:justify-between lg:gap-7 lg:space-y-0">
           <div className="max-sm:contents sm:min-w-0">
-            <h1 className="self-center break-words hyphens-auto text-2xl font-semibold">{group.name}</h1>
+            <h1 className={`self-center break-words hyphens-auto text-2xl font-semibold ${showFullInvite(members) ? "col-span-2" : ""}`}>{group.name}</h1>
             <p className="col-span-2 text-sm text-gray-500 max-sm:mt-1">
               {members.length} {members.length === 1 ? "member" : "members"} · {shownCode(group.default_currency)}
               {group.simplify_debts ? " · simplified debts" : ""}
