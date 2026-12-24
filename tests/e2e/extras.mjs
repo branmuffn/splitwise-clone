@@ -176,7 +176,7 @@ await step("currency conversion", async () => {
   const shown = Number((usd[1] ?? usd[2]).replace(/,/g, "")) * (usd[1] ? 1 : -1);
   check("converted amount matches today's rate", Math.abs(shown - expected) <= 0.02, `shown ${shown} expected ${expected.toFixed(2)}`);
   r = await A.get("/");
-  check("dashboard overall total in default currency", r.text.includes("Overall:") && r.text.includes("Converted to USD"));
+  check("dashboard overall total in default currency", r.text.includes("Overall:") && r.text.includes("In USD, today's rates"));
 });
 
 await step("charts", async () => {

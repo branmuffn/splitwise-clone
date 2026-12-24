@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { HomeTabs } from "@/components/home-tabs";
-import { OwedLines } from "@/components/owed-lines";
+import { Owed, OwedLines } from "@/components/owed-lines";
 import { PageShell } from "@/components/page-shell";
 import { SafeForm } from "@/components/safe-form";
 import { Avatar, Card, FormMessage } from "@/components/ui";
@@ -14,7 +14,7 @@ import type { Friend } from "@/lib/friends";
 import { formatMoney, shownCode } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
-import { CreateGroupForm, JoinGroupForm } from "./groups/group-forms";
+import { FirstGroup, NewGroupButton } from "./groups/group-forms";
 import { hideEmailTip } from "./profile/actions";
 
 // ST-01: the root layout's title template skips its own page, so the suffix is written out. Switching the Groups /
@@ -95,7 +95,10 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   return (
     <>
       {notice && <FormMessage state={{ message: notice }} />}
-      <h1 className="text-2xl font-semibold">Hi, {user.displayName} 👋</h1>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="min-w-0 break-words text-2xl font-semibold">Hi, {user.displayName} 👋</h1>
+        {!noGroups && <NewGroupButton defaultCurrency={user.defaultCurrency} />}
+      </div>
       {user.nameOnly && (sp.welcome || (await cookies()).get("email_tip")?.value !== "hidden") && (
         <div className="rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 text-sm text-amber-900">
           <b>Keep your account safe.</b> It lives in this browser only. Add an email so you can sign in on another
@@ -109,28 +112,25 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
       )}
 
       {noGroups ? (
-        <div className="grid gap-4 sm:grid-cols-2">
-          <CreateGroupForm defaultCurrency={user.defaultCurrency} />
-          <JoinGroupForm />
-        </div>
+        <FirstGroup defaultCurrency={user.defaultCurrency} />
       ) : (
         <>
           <Card pad="p-0" className="grid grid-cols-2 text-center">
             {/* The line between the two is this box's own: divide-x also drew one right of "You owe" when the Overall row follows. */}
-            <div className="border-r border-gray-100 px-4 py-4">
+            <div className="border-r border-gray-100 px-2 py-3 sm:py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
               <p className="mt-1 text-lg font-semibold text-brand-600">{list(owed)}</p>
             </div>
-            <div className="px-4 py-4">
+            <div className="px-2 py-3 sm:py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You owe</p>
               <p className="mt-1 text-lg font-semibold text-owe">{list(owe)}</p>
             </div>
             {overall !== null && (
-              <p className="col-span-2 border-t border-gray-100 px-4 py-2 text-sm text-gray-600">
+              <p className="col-span-2 border-t border-gray-100 px-3 py-2 text-sm text-gray-600">
                 Overall: {overall === 0 ? "settled up" : overall > 0 ? "you are owed" : "you owe"}{" "}
                 {overall !== 0 && <b className={overall > 0 ? "text-brand-600" : "text-owe"}>≈ {formatMoney(Math.abs(overall), home)}</b>}
                 <span className="block text-xs text-gray-400">
-                  Converted to {shownCode(home)} at today&apos;s rates ·{" "}
+                  In {shownCode(home)}, today&apos;s rates ·{" "}
                   <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer" className="underline">Rates by Exchange Rate API</a>
                 </span>
               </p>
@@ -147,25 +147,22 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
                 {(groups ?? []).map((g, i) => {
                   const lines = perGroup.get(g.id) ?? [];
                   return (
-                    <Link key={g.id} href={`/groups/${g.id}`} prefetch={i < 6 || undefined} className="flex items-center justify-between gap-3 px-4 py-4 transition sm:px-5 hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+                    <Link key={g.id} href={`/groups/${g.id}`} prefetch={i < 6 || undefined} className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-gray-50 sm:px-5 sm:py-4">
                       <span className="flex min-w-0 items-center gap-3">
                         <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full bg-brand-100 font-semibold text-brand-700">
                           {g.name.charAt(0).toUpperCase()}
                         </span>
                         <span className="min-w-0">
                           <span className="block break-words hyphens-auto font-medium">{g.name}</span>
-                          <span className="text-xs text-gray-500">{g.group_members[0]?.count ?? 0} {g.group_members[0]?.count === 1 ? "member" : "members"}</span>
+                          <span className="block text-xs text-gray-500">{g.group_members[0]?.count ?? 0} {g.group_members[0]?.count === 1 ? "member" : "members"}</span>
                         </span>
                       </span>
-                      <span className="shrink-0 text-right text-sm max-sm:w-full max-sm:pl-13 max-sm:text-left">
+                      <span className="shrink-0 text-right text-sm">
                         {lines.length === 0 ? (
                           <span className="text-gray-400">{logged.has(g.id) ? "settled up" : "no expenses yet"}</span>
                         ) : (
                           lines.map(({ currency, cents }) => (
-                            <span key={currency} className={`block ${cents > 0 ? "text-brand-600" : "text-owe"}`}>
-                              {cents > 0 ? "you are owed " : "you owe "}
-                              <b>{formatMoney(Math.abs(cents), currency)}</b>
-                            </span>
+                            <Owed key={currency} cents={cents} currency={currency} label={cents > 0 ? "you are owed" : "you owe"} />
                           ))
                         )}
                       </span>
@@ -176,11 +173,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
               }
             />
           </section>
-
-          <div className="grid gap-4 sm:grid-cols-2">
-            <CreateGroupForm defaultCurrency={user.defaultCurrency} />
-            <JoinGroupForm />
-          </div>
         </>
       )}
     </>
@@ -194,18 +186,18 @@ function FriendList({ friends }: { friends: Friend[] }) {
   return (
     <Card pad="p-0" className="divide-y divide-gray-100">
       {friends.map((f) => (
-        <Link key={f.id} href={`/friends/${f.id}`} className="flex items-center justify-between gap-3 px-4 py-4 transition sm:px-5 hover:bg-gray-50 max-sm:flex-wrap max-sm:gap-y-1">
+        <Link key={f.id} href={`/friends/${f.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-gray-50 sm:px-5 sm:py-4">
           <span className="flex min-w-0 items-center gap-3">
             <Avatar name={f.name} id={f.id} size="lg" />
             <span className="min-w-0">
               <span className="block break-words hyphens-auto font-medium">{f.name}</span>
-              <span className="text-xs text-gray-500">
+              <span className="block text-xs text-gray-500">
                 {f.standin && "not joined yet · "}
                 {f.groups.length === 1 ? `In ${f.groups[0].groupName}` : `In ${f.groups.length} groups`}
               </span>
             </span>
           </span>
-          <span className="shrink-0 text-right text-sm max-sm:w-full max-sm:pl-13 max-sm:text-left">
+          <span className="shrink-0 text-right text-sm">
             <OwedLines lines={f.totals} />
           </span>
         </Link>

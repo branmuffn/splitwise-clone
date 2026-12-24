@@ -84,7 +84,7 @@ await step("profile and group settings", async () => {
   r = await L.get("/profile");
   check("yuan saved as default currency", selected(r.html, "CNY"));
   r = await L.get("/");
-  check("home overall total converted to yuan", /Overall: you (are owed|owe) ≈ CN¥[\d,]+\.\d\d/.test(r.text) && r.text.includes("Converted to RMB at today's rates"), r.text.slice(0, 500));
+  check("home overall total converted to yuan", /Overall: you (are owed|owe) ≈ CN¥[\d,]+\.\d\d/.test(r.text) && r.text.includes("In RMB, today's rates"), r.text.slice(0, 500));
   r = await L.get(`${g}/settings`);
   check("group settings picker says RMB, yuan selected", option(r.html, "CNY", "RMB · Chinese Yuan") && selected(r.html, "CNY"));
 });

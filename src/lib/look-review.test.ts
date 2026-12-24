@@ -44,3 +44,12 @@ test("P4: the free form opens by itself only for a payment the list doesn't have
   assert.match(settle, /open=\{Boolean\(picked && !pickedRow && !stale\)\}/);
   assert.match(read("../app/groups/settle-form.tsx"), /useState\(\(\) => startOpen \|\| Boolean\(state\?\.error\)\)/); // an error is never folded away
 });
+
+test("P3: with groups, one button opens both forms; without, both stand on the page", () => {
+  const home = read("../app/page.tsx"), forms = read("../app/groups/group-forms.tsx"), sheet = read("../components/sheet.tsx");
+  assert.match(home, /!noGroups && <NewGroupButton/);
+  const button = forms.slice(forms.indexOf("function NewGroupButton"));
+  assert.ok(button.includes("<CreateGroupForm") && button.includes("<JoinGroupForm"));
+  assert.match(sheet, /e\.target === e\.currentTarget\) close\(\)/); // a tap outside closes it (Esc comes with <dialog>)
+  assert.match(sheet, /aria-label="Close"/);
+});
