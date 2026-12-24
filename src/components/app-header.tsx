@@ -57,6 +57,7 @@ async function UserMenu() {
           V1-5 (2026-12-09): the badge is white with a dark teal letter (was white on see-through white, 3.3:1). */}
       <Link
         href="/profile"
+        prefetch={false}
         aria-label={`${user.displayName || user.email}, your profile`}
         className="flex items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-white/15"
         title="Your profile"

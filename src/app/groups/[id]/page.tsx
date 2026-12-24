@@ -291,7 +291,7 @@ function Payments({ data, view, origin, empty, choice, filterQuery }: {
     return (
       <PaymentRow key={`${t.currency}-${t.from}-${t.to}`} line={line} amount={shown}>
         {remind && debtor && <RemindButton name={debtor.name} email={debtor.email} reminder={remind} className={`${rowButton} text-gray-600`} />}
-        <Link href={settleUrl} aria-label={`Mark paid: ${line.name} ${line.words} ${shown}`} className={`${rowButton} text-brand-600`}>
+        <Link href={settleUrl} prefetch={false} aria-label={`Mark paid: ${line.name} ${line.words} ${shown}`} className={`${rowButton} text-brand-600`}>
           Mark paid
         </Link>
       </PaymentRow>
@@ -546,7 +546,7 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
   // instead of ending in "...". The category icon is an image named
   // by its label.
   return (
-    <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 transition hover:bg-gray-50 lg:gap-x-3 lg:py-2.5">
+    <Link href={`/groups/${data.group.id}/expenses/${e.id}`} prefetch={false} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 transition hover:bg-gray-50 lg:gap-x-3 lg:py-2.5">
       <DateBadge date={e.expense_date} />
       {/* V2-2: under 360 px the name column was 31 px wide and names broke mid-word; the picture hides there (screen readers still hear the category). */}
       <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg max-[359px]:sr-only" title={cat.label}>{cat.icon}</span>

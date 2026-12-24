@@ -36,7 +36,7 @@ await speed('a group', `main a[href="${g}"]`, `main a[href="${g}/activity"]:visi
 await p.waitForTimeout(6000); // the group's pages load ahead, 800 ms late each
 await speed('Activity', `main a[href="${g}/activity"]`, 'main h1:has-text("Activity"), main h2:has-text("Activity")', 500);
 await p.goBack(); await p.waitForTimeout(1500); await p.locator(`main a[href*="${g}/expenses/"]:not([href$="/new"]):visible`).first().scrollIntoViewIfNeeded(); await p.waitForTimeout(2500); // a person reads the list first
-await speed('an expense (at least "Loading…")', `main a[href*="${g}/expenses/"]:not([href$="/new"]):visible`, 'main p[role="status"]:has-text("Loading"), main a[href$="/edit"]', 500);
+await speed('an expense (the row dims, "Loading…" or the page)', `main a[href*="${g}/expenses/"]:not([href$="/new"]):visible`, 'main a[data-going], main p[role="status"]:has-text("Loading"), main a[href$="/edit"]', 500); // rows aren't loaded ahead since 2026-12-24
 late = 0; await p.waitForTimeout(1500); await p.close();
 // 2) offline: a fresh window, every kind of page by address and the main ones by tap
 mode = how; socks.forEach((c) => c.destroy()); if (how === 'cut' && which === 'chromium') await ctx.setOffline(true);

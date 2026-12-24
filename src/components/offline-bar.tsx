@@ -177,7 +177,7 @@ export function OfflineBar() {
       navigator.serviceWorker.register("/sw.js").catch(() => {});
       if (!alreadyKept) keep = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current) keepPage(location.pathname + location.search); }); }, 1500);
     }
-    if ("serviceWorker" in navigator && allow) near = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current && kept === null) saveAhead(() => Boolean((window as unknown as { __stOffline?: boolean }).__stOffline)); }); }, 2500);
+    if ("serviceWorker" in navigator && allow) near = setTimeout(() => { navigator.serviceWorker.ready.then(() => { if (!downRef.current && kept === null) saveAhead(() => Boolean((window as unknown as { __stOffline?: boolean }).__stOffline)); }); }, 6000); // after the pages one tap away are loaded, not beside them
     moved = true;
     return () => {
       window.removeEventListener("offline", off);

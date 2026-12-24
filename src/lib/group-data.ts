@@ -18,13 +18,8 @@ export async function loadGroup(groupId: string) {
 // Same, but returns null instead of 404ing (for route handlers).
 export async function tryLoadGroup(groupId: string) {
   if (!/^[0-9a-f-]{36}$/.test(groupId)) return null;
-  const user = await getCurrentUser();
-  if (!user) return null;
   const supabase = await createClient();
-  // Create any recurring expenses that have come due (no-op for non-members).
-  await supabase.rpc("materialize_recurring", { gid: groupId });
-
-  const [{ data: group }, { data: memberRows }, expenseRows, payments] = await Promise.all([
+  const read = () => Promise.all([
     supabase.from("groups").select("*").eq("id", groupId).maybeSingle(),
     supabase
       .from("group_members")
@@ -49,6 +44,13 @@ export async function tryLoadGroup(groupId: string) {
       .order("id")
       .range(from, to)),
   ]);
+  // All at once instead of one after the other: three trips to the database became one (2026-12-24). materialize_recurring
+  // adds the repeating expenses that have come due (nothing for non-members) and says how many: only then is it read again.
+  const first = read();
+  first.catch(() => {}); // looked at below, once it is clear that someone is signed in
+  const [user, { data: added }] = await Promise.all([getCurrentUser(), supabase.rpc("materialize_recurring", { gid: groupId })]);
+  if (!user) return null;
+  const [{ data: group }, { data: memberRows }, expenseRows, payments] = added ? await read() : await first;
   if (!group) return null;
 
   const members: Member[] = (memberRows ?? []).map((m) => ({

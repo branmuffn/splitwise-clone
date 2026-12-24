@@ -39,6 +39,12 @@ const themeScript = `try{var m=document.cookie.match(/(?:^|; )theme=(light|dark)
 // round + button, while taps, clicks, #anchor links and the phone keyboard scroll exactly as before.
 const keyboardScript = `addEventListener("keydown",function(e){if(e.key==="Tab")document.documentElement.setAttribute("data-kbd","")},true);addEventListener("pointerdown",function(){document.documentElement.removeAttribute("data-kbd")},true)`;
 
+// Every tap shows at once that it was taken (2026-12-24: on a slow connection a tapped link did nothing for half a second to a
+// second, until the next page answered). A link, or a button of a form that loads a page, stays dimmed (data-going, globals.css)
+// until the address changes. In the page itself, so it works before the app's own code has loaded. Buttons that save something
+// say so themselves (useSafeAction), and what moves at once (the Groups and Friends tabs) is never dimmed.
+const tapScript = `(function(){var el,t;function stop(){clearInterval(t);if(el)el.removeAttribute("data-going");el=null}function go(x){stop();el=x;var h=location.href,n=0;x.setAttribute("data-going","");t=setInterval(function(){if(location.href!==h||++n>200)stop()},75)}addEventListener("click",function(e){var a=e.target.closest&&e.target.closest("a[href]");if(!a||e.button||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey||a.target||a.hasAttribute("download")||a.origin!==location.origin||a.href.split("#")[0]===location.href.split("#")[0])return;go(a)});addEventListener("submit",function(e){if(!e.defaultPrevented&&e.submitter)go(e.submitter)});addEventListener("pageshow",function(e){if(e.persisted)stop()})})()`;
+
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     // suppressHydrationWarning: the theme script may add data-theme (and the keyboard script data-kbd) before React hydrates.
@@ -46,6 +52,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
         <script dangerouslySetInnerHTML={{ __html: keyboardScript }} />
+        <script dangerouslySetInnerHTML={{ __html: tapScript }} />
       </head>
       <body className="min-h-full flex flex-col font-sans">{children}</body>
     </html>

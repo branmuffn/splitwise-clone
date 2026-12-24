@@ -36,19 +36,17 @@ function excerpt(body: string) {
 async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[id]/expenses/[expenseId]">, "params" | "searchParams">) {
   const { id, expenseId } = await params;
   const sp = await searchParams;
-  const { group, expenses, members, nameOf, youOr, youMid, user } = await loadGroup(id);
+  const supabase = await createClient();
+  const [{ group, expenses, members, nameOf, youOr, youMid, user }, { data: comments }] = await Promise.all([
+    loadGroup(id),
+    supabase.from("expense_comments").select("*").eq("expense_id", expenseId).order("created_at"),
+  ]);
   const e = expenses.find((x) => x.id === expenseId);
   if (!e) notFound();
   const cat = categoryOf(e.category);
   const someoneLeft = [e.paid_by, ...e.splits.map((s) => s.user_id)].some((uid) => !members.some((m) => m.id === uid));
 
-  const supabase = await createClient();
-  const [{ data: comments }, receiptUrl] = await Promise.all([
-    supabase.from("expense_comments").select("*").eq("expense_id", e.id).order("created_at"),
-    e.receipt_path
-      ? supabase.storage.from("receipts").createSignedUrl(e.receipt_path, 600).then((r) => r.data?.signedUrl ?? null)
-      : Promise.resolve(null),
-  ]);
+  const receiptUrl = e.receipt_path ? await supabase.storage.from("receipts").createSignedUrl(e.receipt_path, 600).then((r) => r.data?.signedUrl ?? null) : null;
   const isPdf = e.receipt_path?.endsWith(".pdf");
   const details = (e.split_details ?? {}) as Details;
   const source = e.recurring_source_id ? expenses.find((x) => x.id === e.recurring_source_id) : null;
@@ -199,7 +197,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
               )}
             </div>
           ))}
-          <CommentForm action={addComment.bind(null, id, e.id)} />
+          <CommentForm action={addComment.bind(null, id, e.id)} me={{ id: user.id, name: nameOf(user.id) }} />
         </Card>
       </section>
     </>

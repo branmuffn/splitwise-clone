@@ -134,6 +134,12 @@ body {
   .tap-pad::after { content: ""; position: absolute; inset: -8px -4px }
 }
 
+/* Pressed, and on its way (2026-12-24): everything that can be tapped dims at once under the finger, as greyed-out buttons do,
+   and a tapped link stays that way until its page is there (data-going, set by layout.tsx). Phones had no pressed look at all
+   on links, rows, tabs and most buttons: hover: colours are for a mouse. */
+:is(a[href], button, summary, label:has(> :is([type="radio"], [type="checkbox"]))):active, [data-going], fieldset:disabled > * { opacity: 0.6; transition-duration: 0s }
+:is(a[href], button, summary, label) { touch-action: manipulation }
+
 /* ST-11 (2026-12-08): Esc hides the showing chart tooltip (stats/tip-escape.tsx sets data-tip-off on its row). */
 [data-tip-off] > [role="tooltip"] { display: none !important }
 

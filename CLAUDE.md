@@ -214,6 +214,13 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - **Offline**: `public/sw.js` keeps pages, `src/lib/kept-pages.ts` talks to it, `src/lib/offline-queue.ts` holds what
   waits (per account). Signing out clears the kept pages.
 - Repeating expenses stop when someone in them leaves or is removed (`stop_repeats_of`), and removing a member makes a new
+- **Every tap answers at once** (2026-12-24, Brian is often in China: 0.4 to 1 s per request): everything that can be tapped dims under
+  the finger (`:active` in `globals.css`), and a tapped link stays dimmed (`data-going`, `tapScript` in `layout.tsx`) until its page is
+  there. A new button that saves something shows its own word ("Saving…", `useSafeAction`). Money is only shown once the server has
+  it; a comment stands there at once ("Sending…") and goes back into the box if it fails. Test: `tests/e2e/taps.mjs`.
+- **Few trips:** a page starts all its reads at once (`first = read()` in `group-data.ts`, `friend-data.ts`, `app/page.tsx`) while the
+  repeating expenses that have come due are added, and reads again only if there were any. `getCurrentUser` is one trip per page
+  (`cache`). Long lists of links have `prefetch={false}`: each page loaded ahead is two requests, and only a few run at once.
   invite code.
 - Receipts: private Storage bucket `receipts`, path `<group_id>/<expense_id>/<file>`, shown via
   10-minute signed URLs.

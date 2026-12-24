@@ -12,7 +12,7 @@ import { useSafeSubmit } from "./use-safe-action";
 export function SignOutForm({ children, next, className, forever = false }: { children: React.ReactNode; next?: "/signup"; className?: string; forever?: boolean }) {
   const [waiting, setWaiting] = useState(0);
   const form = useRef<HTMLFormElement>(null), ask = useRef<HTMLDialogElement>(null), sure = useRef(false);
-  const { answer, submit } = useSafeSubmit<{ error?: string } | undefined>(signOut as (formData: FormData) => Promise<undefined>, {
+  const { answer, pending, submit } = useSafeSubmit<{ error?: string } | undefined>(signOut as (formData: FormData) => Promise<undefined>, {
     onDone: () => {
       if (forever) for (const x of myQueue()) removeFromQueue(x.id);
       void forgetPages();
@@ -36,7 +36,7 @@ export function SignOutForm({ children, next, className, forever = false }: { ch
       }}
     >
       {next && <input type="hidden" name="next" value={next} />}
-      {children}
+      <fieldset disabled={pending} className="contents">{children}</fieldset>
       {answer?.state?.error && <span role="alert" className="block text-xs">{answer.state.error}</span>}
       {waiting > 0 && <ConfirmSheet
         ref={ask}

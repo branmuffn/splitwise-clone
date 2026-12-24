@@ -38,18 +38,21 @@ export const MEMBER_SELECT = "group_id, user_id, profiles(display_name, email, s
 
 // Everything the friend page needs, under the current user's RLS.
 export async function loadFriends() {
-  const user = await getCurrentUser();
-  if (!user) return null;
   const supabase = await createClient();
-  const { data: mine } = await supabase.from("group_members").select("group_id").eq("user_id", user.id);
-  const ids = (mine ?? []).map((g) => g.group_id);
-  // Add any recurring expenses that have come due, as the group pages do.
-  await Promise.all(ids.map((gid) => supabase.rpc("materialize_recurring", { gid })));
-  const [{ data: groups }, { data: members }, expenses, payments] = await Promise.all([
-    supabase.from("groups").select("id, name, simplify_debts, join_code").in("id", ids),
-    supabase.from("group_members").select(MEMBER_SELECT).in("group_id", ids).order("joined_at"),
-    everyRow((from, to) => supabase.from("expenses").select("id, group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").in("group_id", ids).order("id").range(from, to)),
-    everyRow((from, to) => supabase.from("payments").select("id, group_id, from_user, to_user, amount_cents, currency").in("group_id", ids).order("id").range(from, to)),
+  // The database only hands out the groups this person is in. Read at once, as on the home page.
+  const read = () => Promise.all([
+    supabase.from("groups").select("id, name, simplify_debts, join_code"),
+    supabase.from("group_members").select(MEMBER_SELECT).order("joined_at"),
+    everyRow((from, to) => supabase.from("expenses").select("id, group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").order("id").range(from, to)),
+    everyRow((from, to) => supabase.from("payments").select("id, group_id, from_user, to_user, amount_cents, currency").order("id").range(from, to)),
   ]);
+  const first = read();
+  first.catch(() => {});
+  // The database only shows the groups this person is in.
+  const [user, { data: mine }] = await Promise.all([getCurrentUser(), supabase.from("groups").select("id")]);
+  if (!user) return null;
+  // Add any recurring expenses that have come due, as the group pages do.
+  const added = await Promise.all((mine ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.id })));
+  const [{ data: groups }, { data: members }, expenses, payments] = added.some((r) => r.data) ? await read() : await first;
   return { user, friends: buildFriends(user.id, groups ?? [], members ?? [], expenses, payments, user.defaultCurrency) };
 }

@@ -26,11 +26,16 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
   const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
+    // A page nobody looks at isn't fetched again for every change, but once, when it is looked at (2026-12-24).
+    let missed = false, joined = false;
     const refresh = () => {
+      if (document.hidden) { missed = true; return; }
       // Several rows change per save (expense + splits); refresh once.
       if (timer.current) clearTimeout(timer.current);
       timer.current = setTimeout(() => router.refresh(), 300);
     };
+    const looked = () => { if (missed && !document.hidden) { missed = false; refresh(); } };
+    document.addEventListener("visibilitychange", looked);
     let cancelled = false, stop = () => {}, again: ReturnType<typeof setTimeout> | undefined;
     // The live-update library is a quarter of the page's code, so it loads after the page can be used (2026-12-22).
     const start = async () => {
@@ -42,12 +47,20 @@ export function LiveRefresh({ groupId }: { groupId: string }) {
       let channel = supabase.channel(`group-${groupId}`);
       for (const what of liveTables(groupId)) channel = channel.on("postgres_changes", what as { event: "*"; schema: string; table: string }, refresh);
       stop = () => { supabase.removeChannel(channel); };
-      channel.subscribe((s) => setStatus(s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "offline" : "connecting"));
+      channel.subscribe((s) => {
+        setStatus(s === "SUBSCRIBED" ? "live" : s === "CLOSED" || s === "CHANNEL_ERROR" || s === "TIMED_OUT" ? "offline" : "connecting");
+        // Live again after a break (a phone that was asleep, a tunnel): what changed meanwhile is never sent again, so the page
+        // said "Live" beside an old balance (2026-12-24). Get it now.
+        if (s !== "SUBSCRIBED") return;
+        if (joined) refresh();
+        joined = true;
+      });
     };
     const begin = () => { start().catch(() => { if (!cancelled) { setStatus("offline"); again = setTimeout(begin, 15000); } }); }; // no connection just now
     begin();
     return () => {
       cancelled = true;
+      document.removeEventListener("visibilitychange", looked);
       clearTimeout(again);
       if (timer.current) clearTimeout(timer.current);
       stop();

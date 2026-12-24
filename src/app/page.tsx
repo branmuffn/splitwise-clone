@@ -34,13 +34,8 @@ export default function HomePage({ searchParams }: PageProps<"/">) {
 
 async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">) {
   const sp = await searchParams;
-  const user = await getCurrentUser();
-  if (!user) return null;
   const supabase = await createClient();
-  // Add any recurring expenses that have come due before computing balances.
-  const { data: myGroups } = await supabase.from("group_members").select("group_id").eq("user_id", user.id);
-  await Promise.all((myGroups ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.group_id })));
-  const [{ data: groups }, expenses, payments, { data: memberRows }, rates] = await Promise.all([
+  const read = () => Promise.all([
     supabase.from("groups").select("id, name, simplify_debts, join_code, group_members(count)").order("created_at", { ascending: false }),
     everyRow((from, to) => supabase.from("expenses").select("id, group_id, amount_cents, currency, paid_by, expense_splits(user_id, share_cents)").order("id").range(from, to)),
     everyRow((from, to) => supabase.from("payments").select("id, group_id, from_user, to_user, amount_cents, currency").order("id").range(from, to)),
@@ -48,6 +43,14 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
     getRates(),
   ]);
   // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
+  // Read at once, while the repeating expenses that have come due are added; read again only when there were any (2026-12-24).
+  const first = read();
+  first.catch(() => {});
+  // The database only shows the groups this person is in.
+  const [user, { data: myGroups }] = await Promise.all([getCurrentUser(), supabase.from("groups").select("id")]);
+  if (!user) return null;
+  const added = await Promise.all((myGroups ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.id })));
+  const [{ data: groups }, expenses, payments, { data: memberRows }, rates] = added.some((r) => r.data) ? await read() : await first;
   const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses, payments, user.defaultCurrency);
 
   const perGroup = new Map(
@@ -186,7 +189,7 @@ function FriendList({ friends }: { friends: Friend[] }) {
   return (
     <Card pad="p-0" className="divide-y divide-gray-100">
       {friends.map((f) => (
-        <Link key={f.id} href={`/friends/${f.id}`} className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-gray-50 sm:px-5 sm:py-4">
+        <Link key={f.id} href={`/friends/${f.id}`} prefetch={false} className="flex items-center justify-between gap-3 px-4 py-2.5 transition hover:bg-gray-50 sm:px-5 sm:py-4">
           <span className="flex min-w-0 items-center gap-3">
             <Avatar name={f.name} id={f.id} size="lg" />
             <span className="min-w-0">

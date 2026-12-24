@@ -97,6 +97,7 @@ export async function saveAhead(offline: () => boolean, all = installed()) {
   let busy = 0;
   const work = async () => {
     while (me === saving && !offline()) {
+      if (document.querySelector("[data-going]")) { await new Promise((ok) => setTimeout(ok, 200)); continue; } // a tapped page goes first
       const t = todo.shift();
       if (!t) { if (!busy) return; await new Promise((ok) => setTimeout(ok, 200)); continue; }
       busy++;
