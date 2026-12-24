@@ -6,9 +6,10 @@ import { useEffect, useRef } from "react";
 // Larger screens: a card that sticks to the bottom until its own place at the end of the form is reached.
 // With the phone keyboard open it stands right above it: Chrome and Firefox shrink the page (interactiveWidget in
 // app/layout.tsx); iPhones draw the keyboard over the page, so there it is lifted by the part that is covered. And a field
-// in use never stays under the bar: the page scrolls it free.
+// in use never stays under the bar: the page scrolls it free. The room under the form follows the bar's height (an error or
+// a second line makes it taller), so the end of the form can always be scrolled out from under it.
 export function SaveBar({ children }: { children: React.ReactNode }) {
-  const bar = useRef<HTMLDivElement>(null);
+  const bar = useRef<HTMLDivElement>(null), room = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const el = bar.current, form = el?.closest("form"), view = window.visualViewport;
     if (!el || !form) return;
@@ -25,11 +26,17 @@ export function SaveBar({ children }: { children: React.ReactNode }) {
       el.style.transform = covered > 80 && getComputedStyle(el).position === "fixed" ? `translateY(-${Math.round(covered)}px)` : "";
     };
     const resized = () => { lift(); soon(); };
+    const size = new ResizeObserver(() => {
+      if (room.current) room.current.style.height = `${el.offsetHeight}px`;
+      soon();
+    });
+    size.observe(el);
     form.addEventListener("focusin", soon);
     view?.addEventListener("resize", resized);
     view?.addEventListener("scroll", lift);
     return () => {
       clearTimeout(timer);
+      size.disconnect();
       form.removeEventListener("focusin", soon);
       view?.removeEventListener("resize", resized);
       view?.removeEventListener("scroll", lift);
@@ -44,7 +51,7 @@ export function SaveBar({ children }: { children: React.ReactNode }) {
       >
         {children}
       </div>
-      <div aria-hidden className="h-16 sm:hidden" />
+      <div ref={room} aria-hidden className="h-16 sm:hidden" />
     </>
   );
 }

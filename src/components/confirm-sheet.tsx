@@ -2,6 +2,7 @@
 
 import { useId } from "react";
 import { Button } from "./ui";
+import { useOutsideClose } from "./use-outside-close";
 
 // The app's own confirm (SP-02, 2026-11-27): the question, Cancel and the action's own label. Esc, a tap outside or Cancel
 // closes it. Open it with ref.current.showModal(). ST-25: the question is its description, so it's read when it opens.
@@ -13,15 +14,14 @@ export function ConfirmSheet({ ref, question, yes, danger = false, onYes }: {
   onYes: () => void;
 }) {
   const questionId = useId();
+  const outside = useOutsideClose();
   const close = () => ref.current?.close();
   return (
     <dialog
       ref={ref}
       aria-label="Please confirm"
       aria-describedby={questionId}
-      onClick={(e) => {
-        if (e.target === e.currentTarget) close(); // a tap on the dimmed area outside
-      }}
+      {...outside}
       className="m-auto w-[min(26rem,calc(100vw-2rem))] rounded-2xl border border-line bg-surface p-0 text-[var(--app-text)] shadow-xl backdrop:bg-black/50"
     >
       <div className="p-5">

@@ -52,7 +52,9 @@ test("P3: with groups, one button opens both forms; without, both stand on the p
   assert.match(home, /!noGroups && <NewGroupButton/);
   const button = forms.slice(forms.indexOf("function NewGroupButton"));
   assert.ok(button.includes("<CreateGroupForm") && button.includes("<JoinGroupForm"));
-  assert.match(sheet, /e\.target === e\.currentTarget\) close\(\)/); // a tap outside closes it (Esc comes with <dialog>)
+  assert.match(sheet, /\{\.\.\.outside\}/); // a tap outside closes it (Esc comes with <dialog>)
+  assert.match(read("../components/confirm-sheet.tsx"), /\{\.\.\.outside\}/);
+  assert.match(read("../components/use-outside-close.ts"), /pressedOutside\.current && e\.target === e\.currentTarget/); // not at the end of a text selection
   assert.match(sheet, /aria-label="Close"/);
 });
 
