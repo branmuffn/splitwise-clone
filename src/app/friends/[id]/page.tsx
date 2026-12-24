@@ -5,7 +5,7 @@ import { notFound } from "next/navigation";
 import { OwedLines } from "@/components/owed-lines";
 import { PageShell } from "@/components/page-shell";
 import { RemindButton } from "@/components/remind-button";
-import { Avatar, PageTop, Card, SectionTitle } from "@/components/ui";
+import { Avatar, Card, PageTop, SectionTitle } from "@/components/ui";
 import { loadFriends } from "@/lib/friend-data";
 import type { Line } from "@/lib/friends";
 import { formatMoney, toDecimalString } from "@/lib/money";

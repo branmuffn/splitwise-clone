@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, PageTop, Card, FormMessage, SectionTitle } from "@/components/ui";
+import { Avatar, Card, FormMessage, PageTop, SectionTitle } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatSignedMoney } from "@/lib/money";
 import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSettings } from "../../actions";

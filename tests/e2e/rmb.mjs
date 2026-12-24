@@ -93,7 +93,7 @@ await step("pay back in yuan", async () => {
   r = await W.get(`${g}/settle`);
   check("payment picker says RMB", option(r.html, "CNY", "RMB"));
   // Brian 12-17 (option A): two currencies owed, so Settle up offers one currency by default, by currency one tap away
-  check("settle: All in RMB (the group's currency) is the default, amounts approximate", /Pay in:\s*All in RMB\s*By currency/.test(r.text) && /≈CN¥/.test(r.text.split("Record a different payment")[0]) && !/\$/.test(r.text.split("Record a different payment")[0]), r.text.slice(0, 700));
+  check("settle: All in RMB (the group's currency) is the default, amounts approximate", /Suggested payments\s*All in RMB\s*By currency/.test(r.text) && /≈CN¥/.test(r.text.split("Record a different payment")[0]) && !/\$/.test(r.text.split("Record a different payment")[0]), r.text.slice(0, 700));
   r = await W.get(`${g}/settle?pay=currency`);
   check("settle: By currency lists the yuan payment", /CN¥145\.60/.test(r.text.split("Record a different payment")[0]) && !/≈/.test(r.text.split("Record a different payment")[0]), r.text.slice(0, 700));
   r = await W.submit(`${g}/settle`, "note", { from_user: ids[wei], to_user: ids[lin], amount: "145.60元", currency: "CNY", paid_on: "2026-12-11", note: "WeChat Pay" }, true);

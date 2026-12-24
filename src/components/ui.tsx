@@ -157,6 +157,22 @@ export function Icon({ name, className = "" }: { name: keyof typeof icons; class
   );
 }
 
+// A card that folds: "More details" on the expense form, "Record a different payment" on Settle up.
+export function FoldCard({ title, sub, open, onOpen, children }: { title: string; sub?: React.ReactNode; open: boolean; onOpen: (open: boolean) => void; children: React.ReactNode }) {
+  return (
+    <details open={open} onToggle={(e) => onOpen(e.currentTarget.open)} className="group rounded-2xl border border-line bg-surface shadow-sm">
+      <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-4 [&::-webkit-details-marker]:hidden">
+        <span className="min-w-0">
+          <span className="block font-semibold">{title}</span>
+          {sub && <span className="block break-words text-sm text-gray-500">{sub}</span>}
+        </span>
+        <Chevron dir="down" className="text-gray-400 transition group-open:rotate-180" />
+      </summary>
+      <div className="space-y-4 border-t border-gray-100 px-5 py-4">{children}</div>
+    </details>
+  );
+}
+
 // The first line of every page: the back link, and what belongs at its right (the Live dot). The space to the title or card
 // under it is the same everywhere (2026-12-24: it was tight on some pages and wide on others).
 export function PageTop({ href, back, children }: { href: string; back: React.ReactNode; children?: React.ReactNode }) {

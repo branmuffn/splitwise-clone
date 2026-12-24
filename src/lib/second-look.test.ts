@@ -95,7 +95,7 @@ test("point 4: your own payments first, the one you picked before all", () => {
 test("point 4: one name for settling up", () => {
   assert.match(settle, /title: "Settle up"/);
   assert.match(settle, />Settle up<\/h1>/);
-  assert.match(settle, /Record a different payment/);
+  assert.match(read("../app/groups/settle-form.tsx"), /<FoldCard title="Record a different payment"/); // folded since P4 (2026-12-24)
   assert.doesNotMatch(settle, />Record a payment</);
   assert.match(group, /\n\s*Mark paid\n/);
 });

@@ -38,3 +38,9 @@ test("P2 and P6: one page for phones and computers, with every way out still the
   assert.match(group, /lg:grid-cols-\[minmax\(0,1fr\)_23\.25rem\]/); // computers: two columns
   assert.match(read("../app/groups/[id]/loading.tsx"), /<PageLoading wide \/>/); // the same frame while it loads
 });
+
+test("P4: the free form opens by itself only for a payment the list doesn't have", () => {
+  const settle = read("../app/groups/[id]/settle/page.tsx");
+  assert.match(settle, /open=\{Boolean\(picked && !pickedRow && !stale\)\}/);
+  assert.match(read("../app/groups/settle-form.tsx"), /useState\(\(\) => startOpen \|\| Boolean\(state\?\.error\)\)/); // an error is never folded away
+});

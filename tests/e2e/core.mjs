@@ -186,7 +186,7 @@ await step("expense detail, edit, delete", async () => {
 await step("payments", async () => {
   r = await B.get(`${g}/settle`);
   // Second look point 4: the page is "Settle up", Bob's own suggested payments come first with "Mark as paid".
-  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*(Pay in:\s*All in \w+\s*By currency\s*)?You pay Alice/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
+  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*(All in \w+\s*By currency\s*)?Alice you pay/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
   ids = memberIds(r.html);
   // last=true picks the "Record a different payment" form (the Mark as paid rows have the same fields).
   r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" }, true);

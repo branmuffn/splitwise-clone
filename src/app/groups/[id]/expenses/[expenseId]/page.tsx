@@ -5,7 +5,7 @@ import { ActionButton } from "@/components/action-button";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
 import { PageShell } from "@/components/page-shell";
-import { Avatar, PageTop, ButtonLink, Card, FormMessage, SectionTitle, formatDate } from "@/components/ui";
+import { Avatar, ButtonLink, Card, FormMessage, PageTop, SectionTitle, formatDate } from "@/components/ui";
 import { categoryOf } from "@/lib/categories";
 import { loadGroup } from "@/lib/group-data";
 import { formatMoney } from "@/lib/money";

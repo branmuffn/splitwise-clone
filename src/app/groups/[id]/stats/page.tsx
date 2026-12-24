@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { PageShell } from "@/components/page-shell";
-import { PageTop, Card, Chevron, SectionTitle, formatDate } from "@/components/ui";
+import { Card, Chevron, PageTop, SectionTitle, formatDate } from "@/components/ui";
 import { CATEGORIES } from "@/lib/categories";
 import { convertMinor } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";

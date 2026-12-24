@@ -2,10 +2,11 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { PageShell } from "@/components/page-shell";
-import { PageTop, Card, FormMessage, SectionTitle } from "@/components/ui";
+import { PaymentList, PaymentRow } from "@/components/payment-row";
+import { Card, FormMessage, PageTop, SectionTitle } from "@/components/ui";
 import { needsOneCurrencyChoice, oneCurrencyTransfers, rowAmount } from "@/lib/convert";
 import { loadGroup } from "@/lib/group-data";
-import { orderSuggestions, paymentWords } from "@/lib/group-view";
+import { firstRows, orderSuggestions, paymentLine, paymentWords } from "@/lib/group-view";
 import { formatMoney, isCurrency, shownCode, toDecimalString } from "@/lib/money";
 import { getRates } from "@/lib/rates";
 import { recordPayment } from "../../payment-actions";
@@ -13,7 +14,7 @@ import { MarkPaidButton, SettleForm } from "../../settle-form";
 
 // Second look point 4 (Brian, 2026-12-16): one name for one action. The orange "Settle up" button opens "Settle up"
 // (was "Record a payment"), the person's own suggested payments come first with "Mark as paid", and the free form sits
-// under "Record a different payment".
+// under "Record a different payment", folded since P4 (2026-12-24).
 export const metadata: Metadata = { title: "Settle up" };
 
 export default function SettlePage({ params, searchParams }: PageProps<"/groups/[id]/settle">) {
@@ -64,7 +65,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
   const partsOf = (t: { from: string; to: string }) =>
     rowOf(t)?.parts.map(({ from, to, cents, currency }) => ({ from, to, cents, currency }));
   const tab = (on: boolean) =>
-    `tap-pad rounded-md px-3 py-1 font-medium ${on ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`;
+    `tap-pad rounded-md px-2.5 py-1 font-medium ${on ? "bg-surface text-brand-700 shadow-sm ring-1 ring-field" : "text-gray-600"}`;
   const today = new Date().toISOString().slice(0, 10);
 
   return (
@@ -79,73 +80,66 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
         <>
           {stale && <FormMessage state={{ message: "That payment isn't owed anymore. This is what is left to settle:" }} />}
           <section>
-            <SectionTitle>Suggested payments</SectionTitle>
-            {choice && (
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-sm">
-                <span className="text-gray-500">Pay in:</span>
-                <div className="inline-flex rounded-lg bg-gray-100 p-1">
+            <SectionTitle
+              action={choice && (
+                <nav aria-label="Pay in" className="inline-flex rounded-lg bg-gray-100 p-1 text-sm max-sm:text-[0.8125rem]">
                   <Link href={`/groups/${id}/settle`} aria-current={!wantByCurrency ? "true" : undefined} className={tab(!wantByCurrency)}>
                     All in {shownCode(target)}
                   </Link>
                   <Link href={`/groups/${id}/settle?pay=currency`} aria-current={wantByCurrency ? "true" : undefined} className={tab(wantByCurrency)}>
                     By currency
                   </Link>
-                </div>
-              </div>
-            )}
-            <Card pad="p-0">
+                </nav>
+              )}
+            >
+              Suggested payments
+            </SectionTitle>
+            <Card pad="p-0" className="overflow-hidden">
               {rows.length === 0 ? (
-                <p className="px-4 py-6 sm:px-5 text-center text-gray-500">Nothing to settle right now.</p>
+                <p className="px-4 py-6 text-center text-gray-500">Nothing to settle right now.</p>
               ) : (
-                <ul className="divide-y divide-gray-100">
-                  {rows.map((t) => {
-                    const mine = t.from === user.id || t.to === user.id;
+                <PaymentList
+                  first={firstRows(rows.length, 8)}
+                  rows={rows.map((t) => {
                     const row = rowOf(t);
                     const amount = row ? rowAmount(row) : formatMoney(t.cents, t.currency);
                     return (
-                      <li
-                        key={`${t.currency}-${t.from}-${t.to}`}
-                        className={`flex flex-wrap items-center justify-between gap-x-3 gap-y-2 px-4 py-3 sm:px-5 ${isPicked(t) ? "bg-brand-50" : ""}`}
-                      >
-                        <span className={`min-w-0 break-words text-sm ${mine ? "font-medium" : ""}`}>
-                          {paymentWords(t, user.id, nameOf)} <span className="whitespace-nowrap font-semibold">{amount}</span>
-                        </span>
+                      <PaymentRow key={`${t.currency}-${t.from}-${t.to}`} line={paymentLine(t, user.id, nameOf, "pay")} amount={amount} picked={isPicked(t)}>
                         <MarkPaidButton
                           action={recordPayment.bind(null, id)}
                           payment={{ from: t.from, to: t.to, amount: toDecimalString(t.cents, t.currency), currency: t.currency, date: today }}
                           label={`Mark as paid: ${paymentWords(t, user.id, nameOf)} ${amount}`}
                           parts={partsOf(t)}
                         />
-                      </li>
+                      </PaymentRow>
                     );
                   })}
-                </ul>
+                />
               )}
             </Card>
-            {oneCurrency && rates && (
-              <p className="mt-2 px-1 text-xs text-gray-500">
-                Approximate, converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}).
-                Mark as paid settles each currency in full, so nothing is left over when rates change.
-              </p>
-            )}
-            {choice && !wantByCurrency && !oneCurrency && (
-              <p className="mt-2 px-1 text-xs text-owe">Exchange rates are unavailable right now, so payments are shown per currency.</p>
-            )}
-            <p className="mt-2 px-1 text-xs text-gray-500">
-              Mark as paid only records that money changed hands outside the app. No real payment is made.
-            </p>
+            <div className="mt-2 space-y-1 px-1 text-xs text-gray-500">
+              {oneCurrency && rates && (
+                <p>
+                  ≈ converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}). Each currency is
+                  settled in full.
+                </p>
+              )}
+              {choice && !wantByCurrency && !oneCurrency && (
+                <p className="text-owe">Exchange rates are unavailable right now, so payments are shown per currency.</p>
+              )}
+              {rows.length > 0 && <p>This only records it. No real payment is made.</p>}
+            </div>
           </section>
 
-          <section>
-            <SectionTitle>Record a different payment</SectionTitle>
-            <SettleForm
-              key={`${from}-${to}-${formAmount}-${currency}`}
-              action={recordPayment.bind(null, id)}
-              members={members}
-              currentUserId={user.id}
-              defaults={{ from, to, amount: formAmount, currency, date: today }}
-            />
-          </section>
+          {/* Folded, unless the link that led here asks for a payment that isn't in the list above. */}
+          <SettleForm
+            key={`${from}-${to}-${formAmount}-${currency}`}
+            action={recordPayment.bind(null, id)}
+            members={members}
+            currentUserId={user.id}
+            defaults={{ from, to, amount: formAmount, currency, date: today }}
+            open={Boolean(picked && !pickedRow && !stale)}
+          />
         </>
       )}
     </>

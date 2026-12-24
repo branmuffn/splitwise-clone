@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { FormState } from "@/app/auth/actions";
-import { Button, Card, FormMessage, Input, Label, Select } from "@/components/ui";
+import { Button, FoldCard, FormMessage, Input, Label, Select } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
 import { CURRENCIES, currencyLabel } from "@/lib/money";
 
@@ -13,14 +13,18 @@ export function SettleForm({
   members,
   currentUserId,
   defaults,
+  open: startOpen,
 }: {
   // recordPayment bound to the group id in the Server Component (see ExpenseForm).
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   members: Member[];
   currentUserId: string;
   defaults: { from: string; to: string; amount: string; currency: string; date: string };
+  open: boolean;
 }) {
   const { state, formAction: action, pending, submit } = useSafeAction(recordAction);
+  // Folded until it is needed (P4, 2026-12-24): most payments are one tap in the list above. With an error it stays open.
+  const [open, setOpen] = useState(() => startOpen || Boolean(state?.error));
   const [date, setDate] = useState(defaults.date);
   useEffect(() => {
     const d = new Date();
@@ -31,7 +35,7 @@ export function SettleForm({
 
   return (
     <form action={action} onSubmit={submit}>
-      <Card className="space-y-4">
+      <FoldCard title="Record a different payment" open={open} onOpen={setOpen}>
         {/* Stacked on phones so a long name ("Alex (you)") is never cut off by the dropdown arrow (Brian, 2026-12-18). */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-2">
           <div>
@@ -77,7 +81,7 @@ export function SettleForm({
         <Button type="submit" disabled={pending} className="w-full">
           {pending ? "Saving…" : "Record payment"}
         </Button>
-      </Card>
+      </FoldCard>
     </form>
   );
 }
@@ -116,7 +120,7 @@ export function MarkPaidButton({
       <Button type="submit" variant="secondary" disabled={pending} aria-label={pending ? undefined : label} className="max-sm:px-3.5">
         {pending ? "Saving…" : "Mark as paid"}
       </Button>
-      {state?.error && <span role="alert" className="text-xs text-red-600">{state.error}</span>}
+      {state?.error && <span role="alert" className="max-w-56 text-right text-xs text-red-600">{state.error}</span>}
     </form>
   );
 }
