@@ -74,9 +74,11 @@ export function FirstGroup({ defaultCurrency }: { defaultCurrency: string }) {
 export function NewGroupButton({ defaultCurrency }: { defaultCurrency: string }) {
   const sheet = useRef<HTMLDialogElement>(null);
   const [joining, setJoining] = useState(false);
-  // With a mouse and keyboard the first field is ready to type in. On a phone that would open the keyboard at once.
+  // With a mouse and keyboard the first field is ready to type in. On a phone that would open the keyboard at once, so the
+  // title gets the focus there (Firefox would pick the cross).
   const ready = (id: string) => {
-    if (window.matchMedia("(pointer: fine)").matches) requestAnimationFrame(() => document.getElementById(id)?.focus());
+    const fine = window.matchMedia("(pointer: fine)").matches;
+    requestAnimationFrame(() => (fine ? document.getElementById(id) : sheet.current?.querySelector("h2"))?.focus());
   };
   return (
     <>

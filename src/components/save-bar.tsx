@@ -47,7 +47,7 @@ export function SaveBar({ children }: { children: React.ReactNode }) {
       <div
         ref={bar}
         data-save-bar
-        className="z-[5] space-y-2 border-line bg-surface px-4 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:border-t max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-4px_14px_rgb(0_0_0/0.06)] sm:sticky sm:bottom-4 sm:rounded-2xl sm:border sm:px-5 sm:py-3 sm:shadow-lg"
+        className="z-[5] space-y-2 border-line bg-surface px-4 max-sm:fixed max-sm:inset-x-0 max-sm:bottom-0 max-sm:mb-0 max-sm:border-t max-sm:pt-2 max-sm:pb-[calc(0.5rem+env(safe-area-inset-bottom))] max-sm:shadow-[0_-4px_14px_rgb(0_0_0/0.06)] sm:sticky sm:bottom-4 sm:rounded-2xl sm:border sm:px-5 sm:py-3 sm:shadow-lg"
       >
         {children}
       </div>
