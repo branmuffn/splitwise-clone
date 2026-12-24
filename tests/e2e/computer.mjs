@@ -13,11 +13,13 @@ await p.waitForURL((u) => /^\/groups\/[0-9a-f-]{36}$/.test(u.pathname)); const g
 await p.goto(SITE + group);
 const expense = await p.evaluate(() => [...document.querySelectorAll('a[href*="/expenses/"]:not([href$="/new"])')].find((a) => /💬/.test(a.textContent)).getAttribute('href'));
 // What stands where: the card or part that holds these words (its own words, not a pop-up's).
-const boxes = (words) => p.evaluate((words) => Object.fromEntries(Object.entries(words).map(([k, sel]) => {
+const measure = (words) => p.evaluate((words) => Object.fromEntries(Object.entries(words).map(([k, sel]) => {
   const [css, text] = Array.isArray(sel) ? sel : [sel];
   const e = [...document.querySelectorAll(css)].filter((x) => x.getClientRects().length && (!text || x.textContent.trim().startsWith(text)))[0];
   const r = e?.getBoundingClientRect(); return [k, r && { l: Math.round(r.left), r: Math.round(r.right), t: Math.round(r.top + scrollY), b: Math.round(r.bottom + scrollY) }];
 })), words);
+// On a busy computer a part can come a moment after the page: measured once all of them are there (at most 6 seconds).
+const boxes = async (words) => { let x; for (let i = 0; i < 40; i++) { x = await measure(words); if (Object.entries(x).every(([k, v]) => v || k === 'inside')) break; await p.waitForTimeout(150); } return x; };
 const pages = [
   ['home', '/', { left: ['main h2', 'Groups ('], right: ['main p', 'You are owed'], under: ['main h2', 'Friends ('] }],
   ['settle up', `${group}/settle`, { left: ['main h2', 'Suggested payments'], right: '[data-settle-form]', inside: '#from_user' }],
