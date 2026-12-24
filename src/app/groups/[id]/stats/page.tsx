@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { Card, Chevron, PageTop, SectionTitle, formatDate } from "@/components/ui";
 import { CATEGORIES } from "@/lib/categories";
@@ -13,7 +14,7 @@ export const metadata: Metadata = { title: "Spending charts" };
 
 export default function StatsPage({ params, searchParams }: PageProps<"/groups/[id]/stats">) {
   return (
-    <PageShell fallback="Loading charts…">
+    <PageShell fallback="Loading charts…" wide="computer">
       <Stats params={params} searchParams={searchParams} />
     </PageShell>
   );
@@ -111,8 +112,9 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
       {rows.length === 0 ? (
         <Card className="text-center text-gray-500">No expenses in this period yet.</Card>
       ) : (
-        <>
-          <section>
+        // Computers (P12): two charts beside each other.
+        <div className={`space-y-4 sm:space-y-6 ${TWO.half} lg:grid-rows-[auto_1fr] lg:gap-y-6`}>
+          <section className="min-w-0">
             <SectionTitle>Spending by category</SectionTitle>
             <Card>
               <HBarChart rows={byCategory.map((c) => ({ key: c.value, label: `${c.icon} ${c.label}`, value: c.spent }))} fmt={fmt} total={total} />
@@ -120,7 +122,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
             </Card>
           </section>
 
-          <section>
+          <section className="min-w-0 lg:col-start-2 lg:row-span-2 lg:row-start-1">
             <SectionTitle>Spending by month</SectionTitle>
             <Card>
               <ColumnChart cols={byMonth.map((m) => ({ key: m.month, label: formatDate(`${m.month}-01`, { month: "short" }), long: formatDate(`${m.month}-01`, { month: "long", year: "numeric" }), value: m.value }))} fmt={fmt} />
@@ -128,7 +130,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
             </Card>
           </section>
 
-          <section>
+          <section className="min-w-0 lg:col-start-1">
             <SectionTitle>Who paid vs. who owes</SectionTitle>
             <Card>
               <PairedBars people={people} fmt={fmt} />
@@ -138,7 +140,7 @@ async function Stats({ params, searchParams }: Pick<PageProps<"/groups/[id]/stat
               />
             </Card>
           </section>
-        </>
+        </div>
       )}
     </>
   );

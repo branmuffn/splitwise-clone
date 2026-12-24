@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { Announce } from "@/components/announce";
 import { TwoVersions } from "@/components/two-versions";
+import { TWO } from "@/components/page-frame";
 import { SaveBar } from "@/components/save-bar";
 import { Avatar, Button, Card, FoldCard, FormMessage, Input, Label, Select, Textarea } from "@/components/ui";
 import { useSafeAction } from "@/components/use-safe-action";
@@ -275,6 +276,8 @@ function Form({
           <b>{leftNotice(Boolean(left.payer), left.who)[0]}</b> {leftNotice(Boolean(left.payer), left.who)[1]}
         </p>
       )}
+      {/* Computers (P9): the split stands beside the amount, the bar with the button under both. */}
+      <div className={`space-y-4 ${TWO.half} lg:grid-rows-[auto_1fr] lg:gap-y-4`}>
       <Card className="space-y-4">
         <div>
           <Label htmlFor="description">Description</Label>
@@ -322,7 +325,7 @@ function Form({
         </div>
       </Card>
 
-      <Card className="space-y-3"><div className={`space-y-3 ${locked}`} inert={Boolean(left)}>
+      <Card className="space-y-3 lg:col-start-2 lg:row-span-2 lg:row-start-1"><div className={`space-y-3 ${locked}`} inert={Boolean(left)}>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="font-semibold">Split</h2>
           {(splitType === "percent" || splitType === "shares") && (
@@ -553,6 +556,7 @@ function Form({
           )}
         </div>
       </FoldCard>
+      </div>
 
       {clash && lastSent && (
         <TwoVersions

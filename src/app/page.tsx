@@ -3,6 +3,7 @@ import Link from "next/link";
 import { cookies } from "next/headers";
 import { HomeTabs } from "@/components/home-tabs";
 import { Owed, OwedLines } from "@/components/owed-lines";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { SafeForm } from "@/components/safe-form";
 import { Avatar, Card, FormMessage } from "@/components/ui";
@@ -26,7 +27,7 @@ export async function generateMetadata({ searchParams }: PageProps<"/">): Promis
 
 export default function HomePage({ searchParams }: PageProps<"/">) {
   return (
-    <PageShell fallback="Loading your groups…">
+    <PageShell fallback="Loading your groups…" wide="computer">
       <Dashboard searchParams={searchParams} />
     </PageShell>
   );
@@ -42,7 +43,6 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
     supabase.from("group_members").select(MEMBER_SELECT).order("joined_at"),
     getRates(),
   ]);
-  // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
   // Read at once, while the repeating expenses that have come due are added; read again only when there were any (2026-12-24).
   const first = read();
   first.catch(() => {});
@@ -51,6 +51,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   if (!user) return null;
   const added = await Promise.all((myGroups ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.id })));
   const [{ data: groups }, expenses, payments, { data: memberRows }, rates] = added.some((r) => r.data) ? await read() : await first;
+  // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
   const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses, payments, user.defaultCurrency);
 
   const perGroup = new Map(
@@ -115,10 +116,11 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
       )}
 
       {noGroups ? (
-        <FirstGroup defaultCurrency={user.defaultCurrency} />
+        <div className="lg:max-w-3xl"><FirstGroup defaultCurrency={user.defaultCurrency} /></div>
       ) : (
-        <>
-          <Card pad="p-0" className="grid grid-cols-2 text-center">
+        // Computers (P7): the groups left, the balance and the friends at the right, so there is nothing to switch.
+        <div className={`space-y-4 sm:space-y-6 ${TWO.side} lg:grid-rows-[auto_1fr] lg:gap-y-6`}>
+          <Card pad="p-0" className="grid grid-cols-2 text-center lg:col-start-2">
             {/* The line between the two is this box's own: divide-x also drew one right of "You owe" when the Overall row follows. */}
             <div className="border-r border-gray-100 px-2 py-3 sm:py-4">
               <p className="text-xs font-semibold uppercase tracking-wide text-gray-500">You are owed</p>
@@ -140,7 +142,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
             )}
           </Card>
 
-          <section>
+          <section className="lg:contents">
             <HomeTabs
               groupsLabel={`Groups (${groups?.length ?? 0})`}
               friendsLabel={`Friends (${friends.length})`}
@@ -176,7 +178,7 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
               }
             />
           </section>
-        </>
+        </div>
       )}
     </>
   );

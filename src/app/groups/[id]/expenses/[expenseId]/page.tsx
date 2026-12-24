@@ -4,6 +4,7 @@ import { notFound } from "next/navigation";
 import { ActionButton } from "@/components/action-button";
 import { LiveRefresh } from "@/components/live-refresh";
 import { LocalTime } from "@/components/local-time";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { Avatar, ButtonLink, Card, FormMessage, PageTop, SectionTitle, formatDate } from "@/components/ui";
 import { categoryOf } from "@/lib/categories";
@@ -19,7 +20,7 @@ export const metadata: Metadata = { title: "Expense" };
 
 export default function ExpensePage({ params, searchParams }: PageProps<"/groups/[id]/expenses/[expenseId]">) {
   return (
-    <PageShell>
+    <PageShell wide="computer">
       <ExpenseDetail params={params} searchParams={searchParams} />
     </PageShell>
   );
@@ -60,6 +61,9 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
       {sp.receipt === "failed" && <FormMessage state={{ error: "The expense was saved, but the receipt couldn't be uploaded. Try again from Edit." }} />}
       {sp.stopped && <FormMessage state={{ message: "This expense will no longer repeat." }} />}
 
+      {/* Computers (P10): the comments stand beside the split. */}
+      <div className={`space-y-4 sm:space-y-6 ${TWO.form}`}>
+      <div className="min-w-0 space-y-4 sm:space-y-6">
       <Card className="space-y-4">
         <div className="flex items-start gap-4">
           <span className="grid h-14 w-14 shrink-0 place-items-center rounded-xl bg-gray-100 text-3xl">{cat.icon}</span>
@@ -177,7 +181,8 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
         </section>
       )}
 
-      <section id="comments">
+      </div>
+      <section id="comments" className="min-w-0">
         <SectionTitle>Comments</SectionTitle>
         <Card className="space-y-4">
           {(comments ?? []).length === 0 && <p className="text-sm text-gray-500">No comments yet.</p>}
@@ -200,6 +205,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
           <CommentForm action={addComment.bind(null, id, e.id)} me={{ id: user.id, name: nameOf(user.id) }} />
         </Card>
       </section>
+      </div>
     </>
   );
 }

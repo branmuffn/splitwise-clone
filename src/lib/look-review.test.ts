@@ -37,14 +37,14 @@ test("P2: every filter in use is a tag, and taking one off keeps the others", ()
 test("P2 and P6: one page for phones and computers, with every way out still there", () => {
   for (const href of ["expenses/new", "settle", "stats", "activity", "settings", "settings#invite", "settings#add-person"]) assert.ok(group.includes(`/${href}\``), href);
   assert.match(group, /Everyone&apos;s balances/); // phones: folded under the payments
-  assert.match(group, /lg:grid-cols-\[minmax\(0,1fr\)_23\.25rem\]/); // computers: two columns
+  assert.match(group, /TWO\.side/); // computers: two columns
   assert.match(read("../app/groups/[id]/loading.tsx"), /<PageLoading wide \/>/); // the same frame while it loads
 });
 
 test("P4: the free form opens by itself only for a payment the list doesn't have", () => {
   const settle = read("../app/groups/[id]/settle/page.tsx");
   assert.match(settle, /open=\{Boolean\(picked && !pickedRow && !stale\)\}/);
-  assert.match(read("../app/groups/settle-form.tsx"), /useState\(\(\) => startOpen \|\| Boolean\(state\?\.error\)\)/); // an error is never folded away
+  assert.match(read("../app/groups/settle-form.tsx"), /useState\(\(\) => startOpen \|\| Boolean\(state\?\.error\) \|\| /); // an error is never folded away
 });
 
 test("P3: with groups, one button opens both forms; without, both stand on the page", () => {
@@ -79,4 +79,37 @@ test("P5: the save button and the error after saving stand in the bar, on the ad
   const bar = form.slice(form.indexOf("<SaveBar>"), form.indexOf("</SaveBar>"));
   assert.ok(bar.includes("<FormMessage state={state} />") && bar.includes('type="submit"'));
   assert.match(read("../app/layout.tsx"), /interactiveWidget: "resizes-content"/); // keeps it above the phone keyboard
+});
+
+// P7 to P12 (Brian, 2026-12-24): two columns on a computer. Everything about them hangs on lg: (1024 px and up), so phones and
+// tablets keep the page they had. The layout itself is measured in both browsers by tests/e2e/computer.mjs.
+test("P6 to P12: two columns only on computers, in the same wide frame while loading", () => {
+  const frame = read("../components/page-frame.ts");
+  assert.match(frame, /const cols = "lg:grid lg:items-start lg:gap-x-7 lg:space-y-0"/);
+  for (const m of frame.matchAll(/\$\{cols\} ([^`]+)`/g)) for (const c of m[1].split(" ")) assert.match(c, /^lg:/);
+  const pages: [string, RegExp][] = [
+    ["page.tsx", /TWO\.side/], ["groups/[id]/page.tsx", /TWO\.side/], ["groups/[id]/settle/page.tsx", /TWO\.form/], ["groups/[id]/expenses/[expenseId]/page.tsx", /TWO\.form/],
+    ["groups/[id]/settings/page.tsx", /TWO\.half/], ["groups/[id]/stats/page.tsx", /TWO\.half/],
+  ];
+  assert.match(frame, /wide \? "max-w-3xl lg:max-w-\[72\.5rem\]"/); // a tablet keeps the narrow page
+  for (const [f, two] of pages) {
+    const s = read(`../app/${f}`);
+    if (f !== "groups/[id]/page.tsx") assert.match(s, /<PageShell [^>]*\bwide="computer">/, f);
+    assert.match(s, two, f);
+  }
+  for (const f of ["new", "[expenseId]/edit"]) assert.match(read(`../app/groups/[id]/expenses/${f}/page.tsx`), /<PageShell wide="computer">/);
+  assert.match(read("../app/groups/expense-form.tsx"), /TWO\.half/);
+  assert.match(read("../app/groups/[id]/expenses/[expenseId]/loading.tsx"), /<PageLoading wide="computer" \/>/);
+});
+
+test("P7: on a phone one list shows at a time, on a computer both do", () => {
+  const tabs = read("../components/home-tabs.tsx");
+  assert.doesNotMatch(tabs, /<div hidden=/); // Tailwind's [hidden] is !important: a computer could not show it again
+  assert.equal((tabs.match(/\? "" : "max-lg:hidden"/g) ?? []).length, 2);
+});
+
+test("the split stands after the amount and before More details, and the bar outside the columns (it would not stay in sight inside)", () => {
+  const form = read("../app/groups/expense-form.tsx");
+  const order = ["TWO.half", 'htmlFor="amount"', ">Split</h2>", 'title="More details"', "<SaveBar>"].map((x) => form.lastIndexOf(x));
+  assert.deepEqual(order, [...order].sort((a, b) => a - b));
 });

@@ -2,12 +2,12 @@ import { Suspense } from "react";
 import { AppHeader } from "./app-header";
 import { FreshCheck } from "./fresh-check";
 import { PageErrors } from "./page-error";
-import { pageClass } from "./page-frame";
+import { pageClass, type Wide } from "./page-frame";
 
 const now = () => Date.now();
 
 // Header + centered column; the dynamic (cookie-reading) content streams in behind Suspense. wide: room for two columns.
-export function PageShell({ children, fallback = "Loading…", wide }: { children: React.ReactNode; fallback?: string; wide?: boolean }) {
+export function PageShell({ children, fallback = "Loading…", wide }: { children: React.ReactNode; fallback?: string; wide?: Wide }) {
   return (
     <>
       <AppHeader />

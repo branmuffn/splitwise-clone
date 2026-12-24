@@ -9,7 +9,7 @@ export const metadata: Metadata = { title: "Add an expense" };
 
 export default function NewExpensePage({ params }: PageProps<"/groups/[id]/expenses/new">) {
   return (
-    <PageShell>
+    <PageShell wide="computer">
       <NewExpense params={params} />
     </PageShell>
   );

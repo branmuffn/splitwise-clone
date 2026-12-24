@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { PaymentList, PaymentRow } from "@/components/payment-row";
 import { Card, FormMessage, PageTop, SectionTitle } from "@/components/ui";
@@ -19,11 +20,14 @@ export const metadata: Metadata = { title: "Settle up" };
 
 export default function SettlePage({ params, searchParams }: PageProps<"/groups/[id]/settle">) {
   return (
-    <PageShell>
+    <PageShell wide="computer">
       <Settle params={params} searchParams={searchParams} />
     </PageShell>
   );
 }
+
+// Computers start with the form open. Before the page is drawn, so it never jumps open (SettleForm does the same after a tap).
+const OPEN_WIDE = `if(matchMedia("(min-width:64rem)").matches)document.querySelectorAll("[data-settle-form] details").forEach(function(d){d.open=true})`;
 
 async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/settle">, "params" | "searchParams">) {
   const { id } = await params;
@@ -79,8 +83,10 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
       ) : (
         <>
           {stale && <FormMessage state={{ message: "That payment isn't owed anymore. This is what is left to settle:" }} />}
-          <section>
-            <SectionTitle
+          {/* Computers (P8): the form for another payment stands open beside the suggestions, level with their list. */}
+          <div className={`space-y-4 sm:space-y-6 ${TWO.form} lg:grid-rows-[auto_auto_1fr]`}>
+          <section className="lg:contents">
+            <div><SectionTitle
               action={choice && (
                 <nav aria-label="Pay in" className="inline-flex rounded-lg bg-gray-100 p-1 text-sm max-sm:text-[0.8125rem]">
                   <Link href={`/groups/${id}/settle`} aria-current={!wantByCurrency ? "true" : undefined} className={tab(!wantByCurrency)}>
@@ -93,8 +99,8 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
               )}
             >
               Suggested payments
-            </SectionTitle>
-            <Card pad="p-0" className="overflow-hidden">
+            </SectionTitle></div>
+            <Card pad="p-0" className="overflow-hidden lg:col-start-1">
               {rows.length === 0 ? (
                 <p className="px-4 py-6 text-center text-gray-500">Nothing to settle right now.</p>
               ) : (
@@ -117,7 +123,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
                 />
               )}
             </Card>
-            <div className="mt-2 space-y-1 px-1 text-xs text-gray-500">
+            <div className="mt-2 space-y-1 px-1 text-xs text-gray-500 lg:col-start-1">
               {oneCurrency && rates && (
                 <p>
                   ≈ converted to {shownCode(target)} at today&apos;s rates ({rates.updated.replace(/ \d\d:\d\d:\d\d.*$/, "")}). Each currency is
@@ -132,6 +138,7 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
           </section>
 
           {/* Folded, unless the link that led here asks for a payment that isn't in the list above. */}
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-2">
           <SettleForm
             key={`${from}-${to}-${formAmount}-${currency}`}
             action={recordPayment.bind(null, id)}
@@ -140,6 +147,9 @@ async function Settle({ params, searchParams }: Pick<PageProps<"/groups/[id]/set
             defaults={{ from, to, amount: formAmount, currency, date: today }}
             open={Boolean(picked && !pickedRow && !stale)}
           />
+          <script dangerouslySetInnerHTML={{ __html: OPEN_WIDE }} />
+          </div>
+          </div>
         </>
       )}
     </>

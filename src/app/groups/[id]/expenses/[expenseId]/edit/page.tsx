@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Edit expense" };
 
 export default function EditExpensePage({ params }: PageProps<"/groups/[id]/expenses/[expenseId]/edit">) {
   return (
-    <PageShell>
+    <PageShell wide="computer">
       <EditExpense params={params} />
     </PageShell>
   );

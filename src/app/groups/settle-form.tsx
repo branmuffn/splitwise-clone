@@ -24,7 +24,8 @@ export function SettleForm({
 }) {
   const { state, formAction: action, pending, submit } = useSafeAction(recordAction);
   // Folded until it is needed (P4, 2026-12-24): most payments are one tap in the list above. With an error it stays open.
-  const [open, setOpen] = useState(() => startOpen || Boolean(state?.error));
+  // Computers have room for it beside the list, so there it starts open (P8; the page itself opens it before it is drawn).
+  const [open, setOpen] = useState(() => startOpen || Boolean(state?.error) || (typeof window !== "undefined" && window.matchMedia("(min-width: 64rem)").matches));
   const [date, setDate] = useState(defaults.date);
   useEffect(() => {
     const d = new Date();
@@ -34,7 +35,7 @@ export function SettleForm({
   const label = (m: Member) => (m.id === currentUserId ? `${m.name} (you)` : m.name);
 
   return (
-    <form action={action} onSubmit={submit}>
+    <form action={action} onSubmit={submit} data-settle-form>
       <FoldCard title="Record a different payment" open={open} onOpen={setOpen}>
         {/* Stacked on phones so a long name ("Alex (you)") is never cut off by the dropdown arrow (Brian, 2026-12-18). */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-[1fr_auto_1fr] sm:items-end sm:gap-2">

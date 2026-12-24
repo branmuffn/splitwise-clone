@@ -26,7 +26,7 @@ test("point 1: just you is a solo group; nothing logged means no expenses yet", 
 });
 
 test("point 1: empty home shows Start a new group first, no totals or tabs", () => {
-  assert.match(home, /noGroups \? \(\s*<FirstGroup /);
+  assert.match(home, /noGroups \? \(\s*<div className="lg:max-w-3xl"><FirstGroup /);
   assert.match(read("../app/groups/group-forms.tsx"), /function FirstGroup[\s\S]*?Start a new group[\s\S]*?<CreateGroupForm[\s\S]*?Join with a code[\s\S]*?<JoinGroupForm/);
   assert.match(home, /"no expenses yet"/);
   assert.doesNotMatch(home, /Create one or join with a code below/);

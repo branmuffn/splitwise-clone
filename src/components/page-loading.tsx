@@ -1,8 +1,8 @@
 import { AppHeader } from "./app-header";
-import { pageClass } from "./page-frame";
+import { pageClass, type Wide } from "./page-frame";
 
 // Shown the moment a link is tapped, while the page is on its way (2026-12-22). Same frame as PageShell, so nothing jumps.
-export function PageLoading({ wide }: { wide?: boolean }) {
+export function PageLoading({ wide }: { wide?: Wide }) {
   return (
     <>
       <AppHeader />

@@ -157,12 +157,16 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - **Invite:** the full invite block shows only while someone added by name hasn't joined; otherwise one small "Invite"
   button to Settings (`#invite`). Rules in `src/lib/group-view.ts`; guarded by `src/lib/second-look.test.ts`.
 
-## The layout since 2026-12-24 (Brian picked P1 to P6)
+## The layout since 2026-12-24 (Brian picked P1 to P12)
 
 - **Lists use the full card:** `<Card pad="p-0">`, rows bring `px-4` (`sm:px-5`). Never put a padding in `className` of a Card, or a
   smaller one on a Button: it loses in the built CSS (guarded by `small-bugs.test.ts`).
 - **Page frame:** `src/components/page-frame.ts`. The green bar is 1160 px wide on every page; the page itself is 768, or 1160 with
-  `<PageShell wide>` (so far only the group page, and its `loading.tsx`). First line of a page: `<PageTop href back>`, never a bare back link.
+  `<PageShell wide>` (a group), or 1160 from 1024 px with `wide="computer"`. First line of a page: `<PageTop href back>`, never a bare back link.
+- **Two columns on a computer** (P6 to P12): `TWO.side / form / half` in `page-frame.ts`, on home, a group, settle up, add and edit an
+  expense, one expense, settings and charts. Everything about them hangs on `lg:` (1024 px), so phones and tablets don't change;
+  the parts keep the phone's order in the page. Its `loading.tsx` gets the same `wide`. Friend, activity and
+  profile are one column. Test: `tests/e2e/computer.mjs` (who stands beside whom at 1024 to 1920 px, large text, long names).
 - **A payment is one row** (`payment-row.tsx`): the other person's name, "owes you $20.00" under it, buttons at the right that
   drop under it when they don't fit. Same on the group page and Settle up. Own ones first, a long list folds ("Show 4 more").
 - **Group page:** one set of links in three layouts (phone, tablet, computer from 1024 px). Phones: balances fold open under "Who owes
@@ -210,10 +214,6 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   `go` throws those away after a save. `FreshCheck` refreshes one that was loaded over 30 s before the tap.
 - **Saved ahead for offline** (`saveAhead` in `src/lib/kept-pages.ts`): installed, every page that can be reached (up to 160, 25
   expenses a group); in a browser tab, the pages one tap away. Tests: `tests/e2e/offline-all.mjs`, `looks.mjs`.
-- **Light**: the Supabase browser library (a quarter of the code) is only ever loaded with `import()` after the page works.
-- **Offline**: `public/sw.js` keeps pages, `src/lib/kept-pages.ts` talks to it, `src/lib/offline-queue.ts` holds what
-  waits (per account). Signing out clears the kept pages.
-- Repeating expenses stop when someone in them leaves or is removed (`stop_repeats_of`), and removing a member makes a new
 - **Every tap answers at once** (2026-12-24, Brian is often in China: 0.4 to 1 s per request): everything that can be tapped dims under
   the finger (`:active` in `globals.css`), and a tapped link stays dimmed (`data-going`, `tapScript` in `layout.tsx`) until its page is
   there. A new button that saves something shows its own word ("Saving…", `useSafeAction`). Money is only shown once the server has
@@ -221,6 +221,10 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
 - **Few trips:** a page starts all its reads at once (`first = read()` in `group-data.ts`, `friend-data.ts`, `app/page.tsx`) while the
   repeating expenses that have come due are added, and reads again only if there were any. `getCurrentUser` is one trip per page
   (`cache`). Long lists of links have `prefetch={false}`: each page loaded ahead is two requests, and only a few run at once.
+- **Light**: the Supabase browser library (a quarter of the code) is only ever loaded with `import()` after the page works.
+- **Offline**: `public/sw.js` keeps pages, `src/lib/kept-pages.ts` talks to it, `src/lib/offline-queue.ts` holds what
+  waits (per account). Signing out clears the kept pages.
+- Repeating expenses stop when someone in them leaves or is removed (`stop_repeats_of`), and removing a member makes a new
   invite code.
 - Receipts: private Storage bucket `receipts`, path `<group_id>/<expense_id>/<file>`, shown via
   10-minute signed URLs.

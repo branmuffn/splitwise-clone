@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { Avatar, Card, FormMessage, PageTop, SectionTitle } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
@@ -14,7 +15,7 @@ export const metadata: Metadata = { title: "Group settings" };
 
 export default function SettingsPage({ params, searchParams }: PageProps<"/groups/[id]/settings">) {
   return (
-    <PageShell>
+    <PageShell wide="computer">
       <Settings params={params} searchParams={searchParams} />
     </PageShell>
   );
@@ -46,10 +47,16 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
       <h1 className="text-2xl font-semibold">Group settings</h1>
       {typeof saved === "string" && savedMessages[saved] && <FormMessage state={{ message: savedMessages[saved] + alsoStopped }} />}
 
+      {/* Computers (P11): the name left, the invite code and the members at the right, the danger zone under the name. */}
+      <div className={`space-y-4 sm:space-y-6 ${TWO.half} lg:grid-rows-[auto_1fr] lg:gap-y-6`}>
+      <section className="min-w-0">
+      <div className="max-lg:hidden"><SectionTitle>Name and currency</SectionTitle></div>
       <Card>
         <GroupSettingsForm action={updateGroupSettings.bind(null, id)} name={group.name} currency={group.default_currency} simplify={group.simplify_debts} />
       </Card>
+      </section>
 
+      <div className="min-w-0 space-y-4 sm:space-y-6 lg:col-start-2 lg:row-span-2 lg:row-start-1">
       <section id="invite">
         <SectionTitle>Invite code</SectionTitle>
         <Card className="flex flex-wrap items-center justify-between gap-3">
@@ -121,8 +128,9 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
         </Card>
         <p className="mt-2 px-1 text-xs text-gray-500">Members must be settled up (zero balance) before they can leave or be removed.</p>
       </section>
+      </div>
 
-      <section>
+      <section className="min-w-0 lg:col-start-1">
         <SectionTitle>Danger zone</SectionTitle>
         <Card className="flex flex-wrap gap-3">
           <ActionButton
@@ -145,6 +153,7 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
           )}
         </Card>
       </section>
+      </div>
     </>
   );
 }

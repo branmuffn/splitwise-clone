@@ -5,6 +5,7 @@ import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { GroupTimeZone } from "@/components/group-time-zone";
 import { LiveRefresh } from "@/components/live-refresh";
+import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
 import { PaymentList, PaymentRow } from "@/components/payment-row";
 import { Avatar, ButtonLink, Card, Chevron, FormMessage, Icon, Input, Label, PageTop, SectionTitle, Select, formatDate } from "@/components/ui";
@@ -172,7 +173,7 @@ async function GroupDetail({ params, searchParams }: Pick<PageProps<"/groups/[id
           <Ledger data={data} filters={filters} keepView={wantConverted} filterQuery={filterQuery} solo />
         </div>
       ) : (
-        <div className="space-y-4 sm:space-y-6 lg:grid lg:grid-cols-[minmax(0,1fr)_23.25rem] lg:items-start lg:gap-7 lg:space-y-0">
+        <div className={`space-y-4 sm:space-y-6 ${TWO.side}`}>
           <div className="lg:col-start-2 lg:row-start-1 lg:space-y-6">
             <Payments
               data={data}
