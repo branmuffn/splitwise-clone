@@ -487,7 +487,7 @@ function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupDat
                 <p className="mb-1 px-1 text-xs font-semibold uppercase tracking-wide text-gray-400">{month}</p>
                 <Card pad="p-0" className="divide-y divide-gray-100">
                   {items.map((r) => (r.kind === "expense" ? <ExpenseRow key={r.e.id} e={r.e} data={data} /> : (
-                    <div key={r.p.id} className="flex items-center gap-2.5 px-4 py-3 lg:gap-3 lg:py-2.5">
+                    <div key={r.p.id} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 lg:gap-x-3 lg:py-2.5">
                       <DateBadge date={r.date} />
                       <span className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-brand-50 text-lg max-[359px]:hidden">💸</span>
                       <div className="min-w-[5.5rem] flex-1 text-sm">
@@ -497,16 +497,18 @@ function Ledger({ data, filters, keepView, filterQuery, solo }: { data: GroupDat
                         </p>
                         {r.p.note && <p className="break-words hyphens-auto text-gray-500">{r.p.note}</p>}
                       </div>
-                      <ActionButton
-                        action={deletePayment.bind(null, group.id, r.p.id)}
-                        label={`Delete payment: ${youOr(r.p.from_user)} paid ${r.p.to_user === user.id ? "you" : youOr(r.p.to_user)} ${formatMoney(r.p.amount_cents, r.p.currency)}`}
-                        confirmText="Delete this payment? Balances will change back."
-                        variant="ghost"
-                        className="text-xs max-sm:px-3 max-sm:text-sm"
-                        pendingText="…"
-                      >
-                        Delete
-                      </ActionButton>
+                      <div className="ml-auto">
+                        <ActionButton
+                          action={deletePayment.bind(null, group.id, r.p.id)}
+                          label={`Delete payment: ${youOr(r.p.from_user)} paid ${r.p.to_user === user.id ? "you" : youOr(r.p.to_user)} ${formatMoney(r.p.amount_cents, r.p.currency)}`}
+                          confirmText="Delete this payment? Balances will change back."
+                          variant="ghost"
+                          className="text-xs max-sm:px-3 max-sm:text-sm"
+                          pendingText="…"
+                        >
+                          Delete
+                        </ActionButton>
+                      </div>
                     </div>
                   )))}
                 </Card>
@@ -544,7 +546,7 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
   // instead of ending in "...". The category icon is an image named
   // by its label.
   return (
-    <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex items-center gap-2.5 px-4 py-3 transition hover:bg-gray-50 lg:gap-3 lg:py-2.5">
+    <Link href={`/groups/${data.group.id}/expenses/${e.id}`} className="flex flex-wrap items-center gap-x-2.5 gap-y-1 px-4 py-3 transition hover:bg-gray-50 lg:gap-x-3 lg:py-2.5">
       <DateBadge date={e.expense_date} />
       {/* V2-2: under 360 px the name column was 31 px wide and names broke mid-word; the picture hides there (screen readers still hear the category). */}
       <span role="img" aria-label={cat.label} className="grid h-9 w-9 shrink-0 place-items-center rounded-lg bg-gray-100 text-lg max-[359px]:sr-only" title={cat.label}>{cat.icon}</span>
@@ -559,7 +561,8 @@ function ExpenseRow({ e, data }: { e: GroupData["expenses"][number]; data: Group
           {data.youOr(e.paid_by)} paid {formatMoney(e.amount_cents, e.currency)}
         </p>
       </div>
-      <div className="text-right text-xs">
+      {/* 2026-12-24: with large phone text this no longer fits beside the name: it goes under it, instead of past the screen */}
+      <div className="ml-auto text-right text-xs">
         {net === 0 ? (
           <span className="text-gray-400">not involved</span>
         ) : (
