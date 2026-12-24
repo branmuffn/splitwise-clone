@@ -9,8 +9,8 @@ A plain-language guide to stopping, restarting, and finding everything for the S
 | Part | What it is | Link / location | When you'll need it |
 |---|---|---|---|
 | **This folder** | All the code, plus your Supabase keys in `.env.local` | `~/Projects/splitwise-clone` on the M14 | Every time. Always start Claude here. |
-| **GitHub** | A backup of the code. Pushing to it publishes the site | https://github.com/branmuffn/splitwise-clone | Rarely. Claude pushes for you. |
-| **Vercel** | Hosts the live website | https://split-tea.vercel.app (dashboard: https://vercel.com, project `splitwise-clone`) | Only if a deploy fails or you change settings. |
+| **GitHub** | A backup of the code. Pushing to it publishes the site | https://github.com/branmuffn/split-tea | Rarely. Claude pushes for you. |
+| **Vercel** | Hosts the live website | https://split-tea.vercel.app (dashboard: https://vercel.com, project `split-tea`) | Only if a deploy fails or you change settings. |
 | **Supabase** | Database, logins, receipt photos, live updates | https://supabase.com/dashboard, project `tvtlsgeenqftstbqhotv` | When Claude asks you to run SQL or change a setting. |
 
 How they connect: **code in this folder → pushed to GitHub → Vercel builds and publishes it automatically → the site talks to Supabase.**
@@ -109,7 +109,7 @@ delete from auth.users where email like 'claude-e2e-%@example.com';
 1. Install Node.js and Claude Code.
 2. Run:
    ```
-   git clone https://github.com/branmuffn/splitwise-clone.git
+   git clone https://github.com/branmuffn/split-tea.git splitwise-clone
    cd splitwise-clone
    npm install
    ```
@@ -119,7 +119,7 @@ delete from auth.users where email like 'claude-e2e-%@example.com';
    NEXT_PUBLIC_SUPABASE_URL=https://tvtlsgeenqftstbqhotv.supabase.co
    NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY=sb_publishable_...
    ```
-4. Run `npx vercel login`, then `npx vercel link` and pick the `splitwise-clone` project.
+4. Run `npx vercel login`, then `npx vercel link` and pick the `split-tea` project.
 5. Start Claude with `claude` as above.
 
 ---

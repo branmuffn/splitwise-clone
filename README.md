@@ -2,9 +2,11 @@
 
 A cost-splitting app for groups and friends (Splitwise-style).
 
-Frontier Commons build bootcamp, Week 3. Live: https://split-tea.vercel.app
+### [▶ Try the demo: split-tea.vercel.app](https://split-tea.vercel.app)
 
-**Coming back to this project?** See [RESUME.md](RESUME.md) for how to restart, where everything lives, and what to say to Claude.
+No sign-up. Every click makes a fresh sandbox with made-up friends and expenses.
+
+![A group in Split Tea on a computer: the expenses on the left, who owes whom and the balances on the right](docs/screenshots/group.png)
 
 Next.js (App Router) + TypeScript + Tailwind, Supabase for auth and data, deployed on Vercel.
 Pushing to `main` on GitHub deploys to production automatically.
@@ -103,6 +105,12 @@ select public.cleanup_old_demo_accounts();
   splits, payments, and activity. Policies use the `SECURITY DEFINER` helper `is_group_member(group_id)`
   to avoid recursion on `group_members`. Joining, leaving, removing members, and regenerating codes go
   through RPCs; the activity log is written only by triggers.
+
+## About
+
+Frontier Commons build bootcamp, Week 3.
+
+**Coming back to this project?** See [RESUME.md](RESUME.md) for how to restart, where everything lives, and what to say to Claude.
 
 ## License
 
