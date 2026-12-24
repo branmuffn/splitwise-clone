@@ -53,6 +53,7 @@ export async function loadFriends() {
   if (!user) return null;
   // Add any recurring expenses that have come due, as the group pages do.
   const added = await Promise.all((mine ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.id })));
-  const [{ data: groups }, { data: members }, expenses, payments] = added.some((r) => r.data) ? await read() : await first;
+  const [{ data: groups, error: groupsError }, { data: members, error: membersError }, expenses, payments] = added.some((r) => r.data) ? await read() : await first;
+  if (groupsError || membersError) throw new Error(`Could not load friends: ${(groupsError ?? membersError)?.message}`); // never "no friends"
   return { user, friends: buildFriends(user.id, groups ?? [], members ?? [], expenses, payments, user.defaultCurrency) };
 }

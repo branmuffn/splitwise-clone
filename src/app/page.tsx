@@ -50,7 +50,8 @@ async function Dashboard({ searchParams }: Pick<PageProps<"/">, "searchParams">)
   const [user, { data: myGroups }] = await Promise.all([getCurrentUser(), supabase.from("groups").select("id")]);
   if (!user) return null;
   const added = await Promise.all((myGroups ?? []).map((g) => supabase.rpc("materialize_recurring", { gid: g.id })));
-  const [{ data: groups }, expenses, payments, { data: memberRows }, rates] = added.some((r) => r.data) ? await read() : await first;
+  const [{ data: groups, error: groupsError }, expenses, payments, { data: memberRows, error: membersError }, rates] = added.some((r) => r.data) ? await read() : await first;
+  if (groupsError || membersError) throw new Error(`Could not load the groups: ${(groupsError ?? membersError)?.message}`); // never "no groups yet"
   // Friends tab (Brian picked F1, 2026-11-15): everyone you share a group with, totals across all groups.
   const friends = buildFriends(user.id, groups ?? [], memberRows ?? [], expenses, payments, user.defaultCurrency);
 

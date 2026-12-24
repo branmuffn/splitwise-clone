@@ -94,7 +94,7 @@ function Form({
   // With no connection the expense is kept on this phone and sent later (src/components/offline-bar.tsx); the group page
   // shows it as "⏳ will send". Checked first, exactly as the server will (M8): what can't be sent isn't kept.
   // Returns what's wrong, or nothing when it's kept.
-  const keepHere = (formData: FormData): string | null => {
+  const keepHere = (formData: FormData, leaving = false): string | null => {
     const entries = [...formData.entries()].filter((e): e is [string, string] => typeof e[1] === "string" && e[0] !== "client_id" && e[0] !== "again" && !e[0].startsWith("$ACTION"));
     const fields = new Map(entries);
     const get = (k: string) => fields.get(k) ?? "";
@@ -122,6 +122,7 @@ function Form({
       photo: receipt instanceof File && receipt.size > 0,
     });
     if (!ok) return "This phone's storage is full or blocked, so this can't be kept. Leave this page open and try again with a connection.";
+    if (leaving) return null; // the page is going away already
     setKept(true); // the button stays grey while the kept group page loads (up to a few seconds on a weak signal)
     // A full page load on purpose: with no connection the kept copy of the group page answers it (public/sw.js);
     // an in-app move would wait for the site.
@@ -144,6 +145,14 @@ function Form({
     setLastSent({ formData, at: Date.now() });
     run(formData);
   };
+  // Reloaded, closed or left while the save is still on its way (a dead connection never answers, so onLost never runs): keep
+  // it on this phone too. If it did reach the site, the same id (or, for an edit, the same contents) is stored only once.
+  useEffect(() => {
+    if (!pending || !lastSent) return;
+    const leaving = () => { keepHere(lastSent.formData, true); };
+    window.addEventListener("pagehide", leaving);
+    return () => window.removeEventListener("pagehide", leaving);
+  });
   // Kept as onSubmit (the form's action stays the server action, so saving still works with no JavaScript).
   const submit = (ev: React.FormEvent<HTMLFormElement>) => {
     ev.preventDefault();

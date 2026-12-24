@@ -50,7 +50,9 @@ export async function tryLoadGroup(groupId: string) {
   first.catch(() => {}); // looked at below, once it is clear that someone is signed in
   const [user, { data: added }] = await Promise.all([getCurrentUser(), supabase.rpc("materialize_recurring", { gid: groupId })]);
   if (!user) return null;
-  const [{ data: group }, { data: memberRows }, expenseRows, payments] = added ? await read() : await first;
+  const [{ data: group, error: groupError }, { data: memberRows, error: membersError }, expenseRows, payments] = added ? await read() : await first;
+  // A failed read isn't "no such group" or "nobody in it".
+  if (groupError || membersError) throw new Error(`Could not load the group: ${(groupError ?? membersError)?.message}`);
   if (!group) return null;
 
   const members: Member[] = (memberRows ?? []).map((m) => ({

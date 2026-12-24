@@ -88,8 +88,11 @@ async function saveCore(
       }
     }
     if (!receiptFailed) {
-      await supabase.from("expenses").update({ receipt_path: newPath }).eq("id", savedId);
-      if (row?.receipt_path) await supabase.storage.from("receipts").remove([row.receipt_path]);
+      const { error: linkErr } = await supabase.from("expenses").update({ receipt_path: newPath }).eq("id", savedId);
+      // Not linked: the old photo is still the expense's, so it stays, and the new one goes.
+      if (linkErr) receiptFailed = true;
+      const unused = linkErr ? newPath : row?.receipt_path;
+      if (unused) await supabase.storage.from("receipts").remove([unused]);
     }
   }
 

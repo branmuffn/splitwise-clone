@@ -1,18 +1,21 @@
 import { createRequire } from 'node:module';
 import http from 'node:http';
 // Coming back online, second look 2026-12-23. Needs a production build running, like offline.mjs.
-// Run: node tests/e2e/offline-back.mjs [firefox|chromium] [slow|clock|lost|date]   (no part named: all four, one after the other)
+// Run: node tests/e2e/offline-back.mjs [firefox|chromium] [slow|clock|lost|date|hang]   (no part named: all five, one after the other)
 //   slow   signal returns, but every answer takes 1.3 to 5 s: the page must not load anew, and what was typed stays
 //   clock  the phone's clock is 5 minutes fast: a page must not refresh without end
 //   lost   the expense was stored but the answer was an error; corrected from 30 to 35 and saved: it is 35, once
 //   date   an expense kept offline keeps its own date when it is opened again
+//   hang   the save never gets an answer (airplane mode with a VPN) and the page is loaded anew: the expense is there once, an edit too
 const pw = createRequire(process.env.PLAYWRIGHT_FROM ?? import.meta.url)('playwright');
-const which = process.argv[2] || 'firefox', only = process.argv[3], parts = ['slow', 'clock', 'lost', 'date'];
+const which = process.argv[2] || 'firefox', only = process.argv[3], parts = ['slow', 'clock', 'lost', 'date', 'hang'];
 const PORT = Number(new URL(process.env.SITE ?? 'http://localhost:3123').port), RELAY = PORT + 40 + (which === 'firefox' ? 4 : 0) + Math.max(0, parts.indexOf(only));
 let mode = 'up', wait = 0; const socks = new Set(), seen = [];
 const relay = http.createServer((q, r) => {
   seen.push({ method: q.method, url: q.url, rsc: Boolean(q.headers.rsc), ahead: Boolean(q.headers['next-router-prefetch']), page: q.headers['sec-fetch-mode'] === 'navigate' });
+  if (mode === 'hang' && q.method === 'POST') { q.resume(); return; } // never reaches the site
   const f = http.request({ host: '127.0.0.1', port: PORT, path: q.url, method: q.method, headers: q.headers }, (x) => {
+    if (mode === 'mute' && q.method === 'POST') { x.resume(); return; } // stored, but no answer ever comes
     if (mode === 'lost' && q.method === 'POST') { x.resume(); x.on('end', () => { r.writeHead(500, { 'content-type': 'text/plain' }); r.end('lost'); }); return; }
     setTimeout(() => { r.writeHead(x.statusCode, x.headers); x.pipe(r); }, q.url.startsWith('/_next/') ? 0 : wait);
   });
@@ -82,6 +85,30 @@ const run = {
     await p.goto(B + group); await p.waitForTimeout(1200);
     const rows = await p.locator('main a[href*="/expenses/"]').filter({ hasText: what }).allInnerTexts();
     ok('corrected to 35 and saved: it is 35, and there once', rows.length === 1 && /35\.00/.test(rows[0]), JSON.stringify(rows));
+    await ctx.close();
+  },
+  async hang() {
+    const { ctx, p, group } = await phone();
+    const save = () => p.evaluate(() => document.querySelector('main form').requestSubmit());
+    const back = async () => { // the page is loaded anew while the save hangs, then the line is good again
+      await p.waitForTimeout(1500); await p.goto(B + group, { waitUntil: 'commit' }).catch(() => {}); set('up');
+      await p.waitForTimeout(6000); await p.goto(B + group); await p.waitForTimeout(2500);
+    };
+    const rows = (what) => p.locator('main a[href*="/expenses/"]').filter({ hasText: what }).evaluateAll((all) => all.map((a) => a.innerText.replace(/\s+/g, ' ') + ' ' + a.getAttribute('href')));
+    for (const [m, name] of [['hang', 'never reached the site'], ['mute', 'stored, but no answer']]) {
+      const what = `Taxi ${m} ${Date.now() % 100000}`;
+      await p.goto(`${B}${group}/expenses/new`); await p.waitForTimeout(1200);
+      await p.fill('#description', what); await p.fill('input[name="amount"]', '30');
+      set(m); await save(); await back();
+      let list = await rows(what);
+      ok(`${name}, page loaded anew: the expense is there once`, list.length === 1 && /30\.00/.test(list[0]) && !/will send/i.test(list[0]), JSON.stringify(list));
+      const href = (list[0] ?? '').match(/\/groups\/\S+\/expenses\/[0-9a-f-]{36}/)?.[0];
+      if (!href) continue;
+      await p.goto(`${B}${href}/edit`); await p.waitForTimeout(1200);
+      await p.fill('input[name="amount"]', '35'); set(m); await save(); await back();
+      list = await rows(what);
+      ok(`${name}, an edit: it is 35, once`, list.length === 1 && /35\.00/.test(list[0]) && !/will send/i.test(list[0]), JSON.stringify(list));
+    }
     await ctx.close();
   },
   async date() {

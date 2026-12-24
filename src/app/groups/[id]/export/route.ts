@@ -14,7 +14,7 @@ export async function GET(request: NextRequest, ctx: RouteContext<"/groups/[id]/
 
   const filters = parseFilters(Object.fromEntries(request.nextUrl.searchParams));
   const { group, members, nameOf } = data;
-  const people = [...new Set([...members.map((m) => m.id), ...data.expenses.flatMap((e) => [e.paid_by, ...e.splits.map((s) => s.user_id)])])];
+  const people = [...new Set([...members.map((m) => m.id), ...data.expenses.flatMap((e) => [e.paid_by, ...e.splits.map((s) => s.user_id)]), ...data.payments.flatMap((p) => [p.from_user, p.to_user])])];
 
   const header = ["Date", "Type", "Description", "Category", "Currency", "Amount", "Paid by", "Split", "Notes", ...people.map(nameOf)];
   const rows: (string | number | null)[][] = [];
