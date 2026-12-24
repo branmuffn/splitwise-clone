@@ -77,7 +77,7 @@ await step("Sam opens the invite link and picks his name", async () => {
   check("Sam lands in the group", r.url.pathname === g && r.text.includes("Everything logged for you is now yours"), r.url.href);
   check("still 3 members", r.text.includes("3 members"));
   check("Sam owes $15 (inherited)", bal(r.text, sam) === "owes $15.00", bal(r.text, sam));
-  check("Sam is no longer a stand-in", !new RegExp(`${sam} \\(you\\) not joined yet`).test(r.text) && (r.text.match(/not joined yet/g) ?? []).length === 1);
+  check("Sam is no longer a stand-in", !new RegExp(`${sam}\\s*(\\(you\\))?\\s*not joined yet`).test(r.text) && new RegExp(`${riley}\\s*not joined yet`).test(r.text)); // Riley's row is there twice: phones and computers
   r = await S.get(`/join/${code}`);
   check("link now lists only Riley (or says already in)", !r.text.includes(`${sam}\n`) && (r.text.includes("You're already in") || !r.text.includes(sam)));
   r = await B.get(`${g}/activity`);

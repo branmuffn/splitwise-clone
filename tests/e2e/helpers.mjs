@@ -11,9 +11,9 @@ export const text = (html) => decode(html.replace(/<script[\s\S]*?<\/script>/g, 
 // Apply React's streamed segment swaps ($RS("S:n","P:n")) so the HTML reads like the final DOM.
 export function assemble(html) {
   for (let i = 0; i < 50; i++) {
-    const m = /<div hidden id="(S:\d+)">([\s\S]*?)<\/div><script>(?:\$RS=function[^<]*?;)?\$RS\("\1","(P:\d+)"\)<\/script>/.exec(html);
+    const m = /<div hidden id="(S:[\da-f]+)">([\s\S]*?)<\/div><script>(?:\$RS=function[^<]*?;)?\$RS\("\1","(P:[\da-f]+)"\)<\/script>/.exec(html);
     if (!m) break;
-    html = html.replace(m[0], "").replace(`<template id="${m[3]}"></template>`, m[2]);
+    html = html.replace(m[0], "").replace(`<template id="${m[3]}"></template>`, () => m[2]); // the numbers go on as a, b, c after 9
   }
   return html;
 }

@@ -11,9 +11,9 @@ const text = (html) => decode(html.replace(/<script[\s\S]*?<\/script>/g, " ").re
 // Apply React's streamed segment swaps ($RS("S:n","P:n")) so the HTML reads like the final DOM.
 function assemble(html) {
   for (let i = 0; i < 50; i++) {
-    const m = /<div hidden id="(S:\d+)">([\s\S]*?)<\/div><script>(?:\$RS=function[^<]*?;)?\$RS\("\1","(P:\d+)"\)<\/script>/.exec(html);
+    const m = /<div hidden id="(S:[\da-f]+)">([\s\S]*?)<\/div><script>(?:\$RS=function[^<]*?;)?\$RS\("\1","(P:[\da-f]+)"\)<\/script>/.exec(html);
     if (!m) break;
-    html = html.replace(m[0], "").replace(`<template id="${m[3]}"></template>`, m[2]);
+    html = html.replace(m[0], "").replace(`<template id="${m[3]}"></template>`, () => m[2]); // the numbers go on as a, b, c after 9
   }
   return html;
 }
@@ -186,7 +186,7 @@ await step("expense detail, edit, delete", async () => {
 await step("payments", async () => {
   r = await B.get(`${g}/settle`);
   // Second look point 4: the page is "Settle up", Bob's own suggested payments come first with "Mark as paid".
-  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*(All in \w+\s*By currency\s*)?Alice you pay/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
+  check("settle page lists Bob's own payment first", r.text.includes("Settle up") && /Suggested payments\s*(All in \w+\s*By currency\s*)?A?Alice you pay/.test(r.text) && r.html.includes("Mark as paid") && r.text.includes("Record a different payment"), r.text.slice(0, 400));
   ids = memberIds(r.html);
   // last=true picks the "Record a different payment" form (the Mark as paid rows have the same fields).
   r = await B.submit(`${g}/settle`, "note", { from_user: ids.Bob, to_user: ids.Alice, amount: "20", currency: "USD", paid_on: "2026-10-12", note: "Venmo" }, true);

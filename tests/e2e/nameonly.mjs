@@ -103,7 +103,7 @@ await step("Settle up: mark your own suggested payment as paid", async () => {
   r = await N.get(g);
   check("group page says Mark paid (not Record)", r.html.includes(">Mark paid<") && !/>\s*Record\s*</.test(r.html));
   r = await N.get(`${g}/settle`);
-  check("titled Settle up, own payment first", r.text.includes("Settle up") && new RegExp(`Suggested payments\\s*${omar} you pay \\$15\\.00`).test(r.text), r.text.slice(0, 400));
+  check("titled Settle up, own payment first", r.text.includes("Settle up") && new RegExp(`Suggested payments\\s*${omar[0]}?${omar} you pay \\$15\\.00`).test(r.text), r.text.slice(0, 400));
   r = await N.click(`${g}/settle`, "Mark as paid");
   check("one tap records it", r.url.pathname === g && r.text.includes("Payment recorded.") && r.text.includes(`You paid ${omar} $15.00`), r.text.slice(0, 400));
   r = await O.get(g);
