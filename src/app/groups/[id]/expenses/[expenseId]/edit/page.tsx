@@ -34,7 +34,7 @@ async function EditExpense({ params }: Pick<PageProps<"/groups/[id]/expenses/[ex
   if (gone.length > 0) {
     const payerLeft = gone.includes(e.paid_by);
     const who = payerLeft ? [e.paid_by] : gone;
-    const people = await formerPeople(await createClient(), id, gone);
+    const { people } = await formerPeople(await createClient(), id, gone);
     const names = people.filter((p) => who.includes(p.id)).map((p) => p.name);
     left = {
       payer: payerLeft ? e.paid_by : null,

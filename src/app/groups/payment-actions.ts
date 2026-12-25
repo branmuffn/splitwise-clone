@@ -74,7 +74,7 @@ export async function deletePayment(groupId: string, paymentId: string): Promise
   const supabase = await createClient();
   const { data: row } = await supabase.from("payments").select("from_user, to_user").eq("id", paymentId).eq("group_id", groupId).maybeSingle();
   const left = row && (await whoLeft(supabase, groupId, [row.from_user, row.to_user]));
-  if (left) return { error: cantDeleteMessage("payment", left.names) };
+  if (left) return { error: cantDeleteMessage("payment", left.names, left.handOver) };
   const { data, error } = await supabase.from("payments").delete().eq("id", paymentId).eq("group_id", groupId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Payment not found." };

@@ -48,20 +48,21 @@ function already(e: StoredExpense, x: ExpenseInput): boolean {
     (e.notes ?? "") === x.notes && e.expense_date === x.date && e.split_type === x.splitType && e.repeat_interval === x.repeat && shares(e.splits) === shares(x.shares);
 }
 
-// Names of people who left, for messages. Needs former_members() (migration 20261222100000); "Someone…" until it's there.
-export async function formerPeople(db: Db, groupId: string, ids: string[]): Promise<{ id: string; name: string }[]> {
-  const { data } = await db.rpc("former_members", { gid: groupId });
-  return (data ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
+// Names of people who left, for messages. handOver: the database can hand their part to someone else (migration
+// 20261225100000). Without that, former_members() (20261222100000) still knows the names; before it: "Someone…".
+export async function formerPeople(db: Db, groupId: string, ids: string[]): Promise<{ people: { id: string; name: string }[]; handOver: boolean }> {
+  const now = await db.rpc("people_who_left", { gid: groupId });
+  const data = now.error ? (await db.rpc("former_members", { gid: groupId })).data : now.data;
+  return { people: (data ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name })), handOver: !now.error };
 }
 // Who of these people isn't in the group any more: null when everyone is (or when it can't be read, then the database decides).
-export async function whoLeft(db: Db, groupId: string, ids: string[]): Promise<{ names?: string } | null> {
+export async function whoLeft(db: Db, groupId: string, ids: string[]): Promise<{ names?: string; handOver: boolean } | null> {
   const { data: here } = await db.from("group_members").select("user_id").eq("group_id", groupId);
   const gone = here?.length ? [...new Set(ids)].filter((id) => !here.some((m) => m.user_id === id)) : [];
   if (gone.length === 0) return null;
-  const names = await formerNames(db, groupId, gone);
-  return { names: names.length === gone.length ? joinAnd(names) : undefined };
+  const { people, handOver } = await formerPeople(db, groupId, gone);
+  return { names: people.length === gone.length ? joinAnd(people.map((p) => p.name)) : undefined, handOver };
 }
-const formerNames = async (db: Db, groupId: string, ids: string[]) => (await formerPeople(db, groupId, ids)).map((p) => p.name);
 
 export async function saveExpenseCore(
   db: Db,
@@ -162,8 +163,9 @@ async function saveDetailsOnly(
   db: Db, groupId: string, expenseId: string, stored: StoredExpense, left: string[], memberIds: string[], get: (k: string) => string, now: Date,
 ): Promise<SaveResult> {
   // The database's own rule: an expense can't be changed while its payer isn't in the group.
-  if (left.includes(stored.paid_by)) return { error: payerLeftMessage((await formerNames(db, groupId, [stored.paid_by]))[0]) };
-  const names = await formerNames(db, groupId, left);
+  const { people, handOver } = await formerPeople(db, groupId, left);
+  if (left.includes(stored.paid_by)) return { error: payerLeftMessage(people.find((p) => p.id === stored.paid_by)?.name, handOver) };
+  const names = people.map((p) => p.name);
   const who = names.length === left.length ? joinAnd(names) : undefined;
   if (!sameMoney(get, editDefaults(stored, memberIds), memberIds)) return { error: moneyLockedMessage(who) };
   const head = readDetails(get, now);

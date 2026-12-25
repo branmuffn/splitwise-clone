@@ -3,13 +3,15 @@ import { headers } from "next/headers";
 import { ActionButton } from "@/components/action-button";
 import { TWO } from "@/components/page-frame";
 import { PageShell } from "@/components/page-shell";
+import { LocalTime } from "@/components/local-time";
 import { Avatar, Card, FormMessage, PageTop, SectionTitle } from "@/components/ui";
 import { loadGroup } from "@/lib/group-data";
 import { formatSignedMoney } from "@/lib/money";
 import { deleteGroup, leaveGroup, regenerateCode, removeMember, updateGroupSettings } from "../../actions";
 import { CopyCode, InviteLink } from "../../copy-code";
 import { AddStandInForm, GroupSettingsForm } from "../../settings-form";
-import { addStandIn, claimStandIn } from "../../standin-actions";
+import { HandOver } from "../../hand-over";
+import { addStandIn, claimStandIn, handOver } from "../../standin-actions";
 
 export const metadata: Metadata = { title: "Group settings" };
 
@@ -27,12 +29,14 @@ const savedMessages: Record<string, string> = {
   removed: "Member removed.",
   removedcode: "Member removed. The old invite link and code no longer work: the new ones are below.",
   standin: "Added. They can take over their spot from the invite link.",
+  handed: "Handed over. Those expenses can be edited and deleted again.",
 };
 
 async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/settings">, "params" | "searchParams">) {
   const { id } = await params;
   const { saved, stopped } = await searchParams;
-  const { group, members, user, balances } = await loadGroup(id);
+  const { group, members, user, balances, left } = await loadGroup(id);
+  const leftSomething = left.filter((p) => p.expenses + p.payments > 0);
   // A repeating expense stops when someone in it is removed (H4, 2026-12-22).
   const ended = /^removed/.test(String(saved)) && /^[1-9]\d?$/.test(String(stopped)) ? Number(stopped) : 0;
   const alsoStopped = ended === 1 ? " A repeating expense they were part of stopped repeating." : ended ? ` ${ended} repeating expenses they were part of stopped repeating.` : "";
@@ -128,6 +132,27 @@ async function Settings({ params, searchParams }: Pick<PageProps<"/groups/[id]/s
         </Card>
         <p className="mt-2 px-1 text-xs text-gray-500">Members must be settled up (zero balance) before they can leave or be removed.</p>
       </section>
+
+      {leftSomething.length > 0 && (
+        <section id="left">
+          <SectionTitle>People who left</SectionTitle>
+          <Card pad="p-0" className="divide-y divide-gray-100">
+            {leftSomething.map((p) => (
+              <div key={p.id} className="flex flex-wrap items-center gap-3 px-4 py-3 sm:px-5">
+                <Avatar name={p.name} id={p.id} />
+                <div className="min-w-0 flex-1">
+                  <p className="min-w-0 break-words font-medium leading-snug">{p.name}</p>
+                  <p className="break-words text-xs text-gray-500">
+                    {p.left_at && <>left <LocalTime iso={p.left_at} withTime={false} /> · </>}{p.settled ? "settled up" : "not settled up"}
+                  </p>
+                </div>
+                <HandOver action={handOver.bind(null, id, p.id, null)} person={p} members={members} me={user.id}>Hand over</HandOver>
+              </div>
+            ))}
+          </Card>
+          <p className="mt-2 px-1 text-xs text-gray-500">Give everything logged for them to someone else, so old expenses can be edited or deleted again.</p>
+        </section>
+      )}
       </div>
 
       <section className="min-w-0 lg:col-start-1">

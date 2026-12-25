@@ -13,6 +13,9 @@ import { formatMoney } from "@/lib/money";
 import { splitHeading } from "@/lib/splits";
 import { createClient } from "@/lib/supabase/server";
 import { addComment, deleteComment, deleteExpense, stopRepeating } from "../../../expense-actions";
+import { HandOver } from "../../../hand-over";
+import { handOver } from "../../../standin-actions";
+import { firstName } from "@/lib/hand-over";
 import { CommentForm } from "../../../comment-form";
 import { REPEAT_OPTIONS } from "@/lib/recurring";
 
@@ -38,7 +41,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
   const { id, expenseId } = await params;
   const sp = await searchParams;
   const supabase = await createClient();
-  const [{ group, expenses, members, nameOf, youOr, youMid, user }, { data: comments }] = await Promise.all([
+  const [{ group, expenses, members, left, nameOf, youOr, youMid, user }, { data: comments }] = await Promise.all([
     loadGroup(id),
     supabase.from("expense_comments").select("*").eq("expense_id", expenseId).order("created_at"),
   ]);
@@ -46,6 +49,8 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
   if (!e) notFound();
   const cat = categoryOf(e.category);
   const someoneLeft = [e.paid_by, ...e.splits.map((s) => s.user_id)].some((uid) => !members.some((m) => m.id === uid));
+
+  const leftHere = left.filter((p) => e.paid_by === p.id || e.splits.some((s) => s.user_id === p.id));
 
   const receiptUrl = e.receipt_path ? await supabase.storage.from("receipts").createSignedUrl(e.receipt_path, 600).then((r) => r.data?.signedUrl ?? null) : null;
   const isPdf = e.receipt_path?.endsWith(".pdf");
@@ -60,6 +65,7 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
       </PageTop>
       {sp.receipt === "failed" && <FormMessage state={{ error: "The expense was saved, but the receipt couldn't be uploaded. Try again from Edit." }} />}
       {sp.stopped && <FormMessage state={{ message: "This expense will no longer repeat." }} />}
+      {sp.handed && <FormMessage state={{ message: "Handed over. You can edit or delete this expense now." }} />}
 
       {/* Computers (P10): the comments stand beside the split. */}
       <div className={`space-y-4 sm:space-y-6 ${TWO.form}`}>
@@ -110,6 +116,11 @@ async function ExpenseDetail({ params, searchParams }: Pick<PageProps<"/groups/[
             confirmText={`Delete “${e.description}”? This can't be undone.`}
             variant="danger"
             pendingText="Deleting…"
+            ifLeft={leftHere.map((p) => (
+              <HandOver key={p.id} action={handOver.bind(null, id, p.id, e.id)} person={p} members={members} me={user.id}>
+                Hand over {firstName(p.name)}&apos;s part to someone else
+              </HandOver>
+            ))}
           >
             Delete
           </ActionButton>

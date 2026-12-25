@@ -104,7 +104,7 @@ export async function deleteExpense(groupId: string, expenseId: string): Promise
   const supabase = await createClient();
   const { data: row } = await supabase.from("expenses").select("receipt_path, paid_by, expense_splits(user_id)").eq("id", expenseId).maybeSingle();
   const left = row && (await whoLeft(supabase, groupId, [row.paid_by, ...row.expense_splits.map((s) => s.user_id)]));
-  if (left) return { error: cantDeleteMessage("expense", left.names) };
+  if (left) return { error: cantDeleteMessage("expense", left.names, left.handOver), left: left.handOver };
   const { data, error } = await supabase.from("expenses").delete().eq("id", expenseId).eq("group_id", groupId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Expense not found." };

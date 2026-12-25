@@ -6,7 +6,7 @@ import { isTemporary, saveExpenseCore, whoLeft, type Db } from "./save-expense.t
 const [A, B, C, G, E] = ["a", "b", "c", "1", "e"].map((x) => `00000000-0000-4000-8000-${x.padStart(12, "0")}`);
 const BASE = "2026-12-20T10:00:00.123456+00:00", NEWER = "2026-12-20T11:00:00.5+00:00";
 type Row = Record<string, unknown>;
-type Fake = { members: string[]; expense: Row | null; user: string | null; fail?: { table: string; code: string }; oldDb?: boolean; raced?: boolean; calls: { fn: string; args: Row }[]; updates: { patch: Row; eq: Row }[]; former?: { id: string; name: string }[] };
+type Fake = { members: string[]; expense: Row | null; user: string | null; fail?: { table: string; code: string }; oldDb?: boolean; handOver?: boolean; raced?: boolean; calls: { fn: string; args: Row }[]; updates: { patch: Row; eq: Row }[]; former?: { id: string; name: string }[] };
 // Just enough of supabase-js for saveExpenseCore: chained selects, one update, and rpc.
 function fake(o: Partial<Fake> = {}): Fake & { db: Db } {
   const f: Fake = { members: [A, B], user: A, calls: [], updates: [], expense: row(), ...o };
@@ -37,6 +37,7 @@ function fake(o: Partial<Fake> = {}): Fake & { db: Db } {
     rpc: async (fn: string, args: Row) => {
       f.calls.push({ fn, args });
       if (f.oldDb && (fn === "former_members" || "p_base" in args || "p_client_id" in args)) return { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
+      if (fn === "people_who_left") return f.handOver ? { data: f.former ?? [], error: null } : { data: null, error: { code: "PGRST202", message: "Could not find the function" } };
       if (fn === "former_members") return { data: f.former ?? [], error: null };
       if (f.fail?.table === fn) return { data: null, error: { code: f.fail.code, message: "nope" } };
       if (f.raced) { f.expense = row({ updated_at: NEWER, amount_cents: 8000 }); f.raced = false; return { data: null, error: { code: "ST409", message: "changed" } }; }
@@ -194,8 +195,12 @@ test("a title change that loses the race shows both versions too", async () => {
 test("who left: named when known, nobody while everyone is here", async () => {
   const db = (f: ReturnType<typeof fake>) => f.db;
   assert.equal(await whoLeft(db(fake({ expense: null })), G, [A, B]), null);
-  assert.deepEqual(await whoLeft(db(fake({ expense: null, former: [{ id: C, name: "Cal" }] })), G, [A, C, C]), { names: "Cal" });
-  assert.deepEqual(await whoLeft(db(fake({ expense: null })), G, [C]), { names: undefined });
+  assert.deepEqual(await whoLeft(db(fake({ expense: null, former: [{ id: C, name: "Cal" }] })), G, [A, C, C]), { names: "Cal", handOver: false });
+  assert.deepEqual(await whoLeft(db(fake({ expense: null, handOver: true, former: [{ id: C, name: "Cal" }] })), G, [A, C]), { names: "Cal", handOver: true });
+  assert.deepEqual(await whoLeft(db(fake({ expense: null })), G, [C]), { names: undefined, handOver: false });
   assert.match(cantDeleteMessage("expense", "Cal"), /^Cal left the group, so this expense can't be deleted/);
+  assert.match(cantDeleteMessage("expense", "Cal"), /If they join again with the group's link, it can\.$/);
+  assert.match(cantDeleteMessage("expense", "Cal", true), /nobody can settle\.$/); // the button is under it
+  assert.match(cantDeleteMessage("payment", "Cal", true), /Group settings first, then it can\.$/);
   assert.match(cantDeleteMessage("payment"), /^Someone in this payment left the group/);
 });

@@ -239,7 +239,7 @@ await story("H1 the nightly job", async () => {
   check("job: gone after Brian switches it off by hand", (await jobs()).length === 0);
   await apply(db, cleanup);
   check("job: back on after the migration, same name and time", JSON.stringify(await jobs()) === JSON.stringify(want), await jobs());
-  if (cleanup !== files.at(-1)) await apply(db, files.at(-1)); // the later migration again, as it would be for real
+  for (const f of files.slice(files.lastIndexOf(cleanup) + 1)) await apply(db, f); // the later migrations again, as it would be for real
   const a = await real("Ann");
   for (const fn of ["cleanup_old_demo_accounts()", "cleanup_plan()"])
     check(`job: signed-in people can't run ${fn}`, /permission denied/.test(await fails(as(a, `select * from public.${fn}`))));
@@ -380,6 +380,71 @@ await story("M4", async () => {
   check("M4: when both were on an expense it becomes By amount, 6000 and 3000", x.t === "exact" && x.s[b] === 6000 && x.s[a] === 3000, x);
   check("M4: the same for By %, with the old percentages gone", y.t === "exact" && y.d === null && y.s[b] === 10000, y);
   check("M4: an expense with only the stand-in stays as it was", z.t === "equal" && z.s[b] === 3000, z);
+});
+
+// ---------------------------------------------------------------- 2026-12-25: hand over what someone who left is on
+
+await story("hand over", async () => {
+  const [a, b, c, d] = [await real("Ann"), await real("Ben"), await real("Cal"), await real("Dan")];
+  const g = await group(a, b, c), g2 = await group(c, a);
+  const shared = await save(a, g, a, { [a]: 3000, [b]: 3000, [c]: 3000 });
+  const alone = await save(c, g, c, { [a]: 1000, [c]: 1000 }, { type: "percent", details: { values: { [a]: "50", [c]: "50" } } });
+  const elsewhere = await save(c, g2, c, { [a]: 500, [c]: 500 });
+  await as(c, "insert into public.expense_comments (expense_id, group_id, body) values ($1, $2, 'Thanks')", [shared, g]);
+  check("hand over: nobody left yet, so nobody is listed", (await as(a, "select * from public.people_who_left($1)", [g])).length === 0);
+  check("hand over: refused while they are in the group", /in the group again/.test(await fails(as(a, "select public.hand_over($1, $2, $3)", [g, c, b]))));
+  await pay(c, g, c, a, 2000);
+  await as(c, "select public.leave_group($1)", [g]);
+  const [who, ...more] = await as(b, "select * from public.people_who_left($1)", [g]);
+  check("hand over: listed with their name, counts and when they left", !more.length && who.id === c && who.name === "Cal" && who.expenses === 2 && who.payments === 1 && who.settled && who.left_at, who);
+  check("hand over: outsiders see nobody and can't do it", (await as(d, "select * from public.people_who_left($1)", [g])).length === 0
+    && /not a member/.test(await fails(as(d, "select public.hand_over($1, $2, $3)", [g, c, b])))
+    && /not a member/.test(await fails(as(c, "select public.hand_over($1, $2, $3)", [g, c, b]))));
+  check("hand over: only to someone in the group", /in the group/.test(await fails(as(a, "select public.hand_over($1, $2, $3)", [g, c, d]))));
+  const totals = async () => (await admin(`select m.user_id u, (select coalesce(sum(v), 0)::int from (
+      select amount_cents v from public.expenses where group_id = $1 and paid_by = m.user_id
+      union all select -share_cents from public.expense_splits where group_id = $1 and user_id = m.user_id
+      union all select amount_cents from public.payments where group_id = $1 and from_user = m.user_id
+      union all select -amount_cents from public.payments where group_id = $1 and to_user = m.user_id) x) t
+    from public.group_members m where m.group_id = $1 order by 1`, [g]));
+  const before = await totals(), was = await one("select updated_at::text from public.expenses where id = $1", [shared]);
+  await as(a, "select public.hand_over($1, $2, $3)", [g, c, b]);
+  check("hand over: nobody's balance changes", JSON.stringify(await totals()) === JSON.stringify(before), [before, await totals()]);
+  const of = async (id) => (await admin("select e.paid_by p, e.split_type t, e.split_details d, (select jsonb_object_agg(user_id, share_cents) from public.expense_splits where expense_id = e.id) s from public.expenses e where id = $1", [id]))[0];
+  const x = await of(shared), y = await of(alone), z = await of(elsewhere);
+  check("hand over: both on it: one share, By amount", x.t === "exact" && x.s[b] === 6000 && x.s[a] === 3000 && !(c in x.s), x);
+  check("hand over: only the one who left: payer, share and percentages move", y.p === b && y.t === "percent" && y.d.values[b] === "50" && y.s[b] === 1000, y);
+  check("hand over: their other groups stay as they are", z.p === c && z.s[c] === 500, z);
+  check("hand over: the payment is from the new person", (await one("select count(*)::int from public.payments where group_id = $1 and from_user = $2 and to_user = $3", [g, b, a])) === 1);
+  check("hand over: an edit form opened before sees a newer version", (await one("select updated_at::text from public.expenses where id = $1", [shared])) !== was);
+  check("hand over: the comment stays theirs, and they keep their name", (await one("select user_id from public.expense_comments where group_id = $1", [g])) === c
+    && (await as(a, "select * from public.people_who_left($1)", [g])).some((p) => p.id === c && p.name === "Cal" && p.expenses === 0 && p.payments === 0));
+  check("hand over: one line in the activity list", (await one("select count(*)::int from public.activity where group_id = $1 and kind = 'handed_over'", [g])) === 1
+    && (await one("select count(*)::int from public.activity where group_id = $1 and kind = 'expense_updated'", [g])) === 0);
+  check("hand over: a second time says so", /already handed over/.test(await fails(as(a, "select public.hand_over($1, $2, $3)", [g, c, b]))));
+  await as(a, "delete from public.expenses where id = $1", [alone]);
+  check("hand over: then it can be deleted", (await one("select count(*)::int from public.expenses where id = $1", [alone])) === 0);
+});
+
+await story("hand over to the other side of a payment", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  await save(a, g, a, { [a]: 100, [c]: 100 });
+  await pay(c, g, c, a, 100);
+  await as(c, "select public.leave_group($1)", [g]);
+  await as(b, "select public.hand_over($1, $2, $3)", [g, c, a]);
+  check("hand over: a payment between the two is gone, and the balance is still zero", (await one("select count(*)::int from public.payments where group_id = $1", [g])) === 0
+    && (await one("select public.is_settled_in_group($1, $2)", [g, a])) === true);
+});
+
+await story("hand over, not settled (old data)", async () => {
+  const [a, b, c] = [await real("Ann"), await real("Ben"), await real("Cal")];
+  const g = await group(a, b, c);
+  await save(a, g, a, { [a]: 100, [c]: 100 });
+  await admin("delete from public.group_members where group_id = $1 and user_id = $2", [g, c]);
+  check("hand over: a debt can't be given to someone else", /only you/.test(await fails(as(a, "select public.hand_over($1, $2, $3)", [g, c, b]))));
+  await as(b, "select public.hand_over($1, $2, $3)", [g, c, b]);
+  check("hand over: but you can take it yourself", (await one("select user_id from public.expense_splits where group_id = $1 and user_id <> $2", [g, a])) === b);
 });
 
 // ---------------------------------------------------------------- 2026-12-22: longer invite codes, repeats in the creator's time zone

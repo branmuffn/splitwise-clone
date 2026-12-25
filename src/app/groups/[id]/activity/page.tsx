@@ -29,6 +29,7 @@ const icons: Record<string, string> = {
   member_removed: "🚫",
   standin_added: "🧍",
   standin_claimed: "🤝",
+  handed_over: "🤝",
   group_renamed: "🏷️",
   comment_added: "💬",
   comment_deleted: "💬",
@@ -65,6 +66,7 @@ async function Activity({ params }: Pick<PageProps<"/groups/[id]/activity">, "pa
       case "member_removed": return <>{a} removed {whoMid(d.user_id)}</>;
       case "standin_added": return <>{a} added {whoMid(d.user_id)} by name</>;
       case "standin_claimed": return <>{a} joined and took over “{String(d.name)}”</>;
+      case "handed_over": return <>{a} gave everything logged for {String(d.name)} to {whoMid(d.to_user)}</>;
       case "comment_added": return <>{a} commented on <b>“{String(d.description ?? "an expense")}”</b>: “{String(d.body)}”</>;
       case "comment_deleted": return <>{a} deleted a comment on <b>“{String(d.description ?? "an expense")}”</b></>;
       case "group_renamed": return <>{a} renamed the group from “{String(d.from)}” to “{String(d.to)}”</>;

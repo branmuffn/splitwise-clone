@@ -21,6 +21,7 @@ export function ActionButton({
   confirmText,
   variant = "secondary",
   className = "",
+  ifLeft,
 }: {
   action: (prev: FormState, formData: FormData) => Promise<FormState>;
   children: React.ReactNode;
@@ -29,12 +30,15 @@ export function ActionButton({
   confirmText?: string;
   variant?: "primary" | "secondary" | "danger" | "ghost";
   className?: string;
+  // Shown when the action was refused because someone who left is on it ("Hand over", 2026-12-25).
+  ifLeft?: React.ReactNode;
 }) {
   const { state, formAction, pending, submit } = useSafeAction(action);
   const form = useRef<HTMLFormElement>(null);
   const ask = useRef<HTMLDialogElement>(null);
   const confirmed = useRef(false);
   return (
+    <>
     <form
       ref={form}
       action={formAction}
@@ -65,5 +69,7 @@ export function ActionButton({
         />
       )}
     </form>
+    {state?.left && ifLeft}
+    </>
   );
 }

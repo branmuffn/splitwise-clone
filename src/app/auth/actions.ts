@@ -6,7 +6,8 @@ import { parseName } from "@/lib/names";
 import { createClient } from "@/lib/supabase/server";
 import { go } from "@/lib/go";
 
-export type FormState = { error?: string; message?: string } | undefined;
+// left: refused because someone who left is on it, so the page can offer "Hand over" (2026-12-25).
+export type FormState = { error?: string; message?: string; left?: boolean } | undefined;
 
 export async function signUp(_prev: FormState, formData: FormData): Promise<FormState> {
   const displayName = String(formData.get("name") ?? "").trim();

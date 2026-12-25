@@ -5,6 +5,7 @@ import { allocate } from "@/lib/splits";
 import { createClient, getCurrentUser } from "@/lib/supabase/server";
 
 // standin: added by name before they joined (Brian, 2026-11-15); they take over their spot from the invite link.
+export type PersonWhoLeft = { id: string; name: string; left_at: string | null; expenses: number; payments: number; settled: boolean };
 export type Member = { id: string; name: string; email: string; standin: boolean; addedBy: string | null };
 
 // Everything a group page needs, loaded under the current user's RLS.
@@ -48,7 +49,10 @@ export async function tryLoadGroup(groupId: string) {
   // adds the repeating expenses that have come due (nothing for non-members) and says how many: only then is it read again.
   const first = read();
   first.catch(() => {}); // looked at below, once it is clear that someone is signed in
-  const [user, { data: added }] = await Promise.all([getCurrentUser(), supabase.rpc("materialize_recurring", { gid: groupId })]);
+  // people_who_left: migration 20261225100000. Until it's there, they are "Former member" and there is no "Hand over".
+  const [user, { data: added }, { data: gone }] = await Promise.all([
+    getCurrentUser(), supabase.rpc("materialize_recurring", { gid: groupId }), supabase.rpc("people_who_left", { gid: groupId }),
+  ]);
   if (!user) return null;
   const [{ data: group, error: groupError }, { data: memberRows, error: membersError }, expenseRows, payments] = added ? await read() : await first;
   // A failed read isn't "no such group" or "nobody in it".
@@ -78,12 +82,13 @@ export async function tryLoadGroup(groupId: string) {
   const balances = computeBalances(inputs, payments);
   const transfers = groupTransfers(group.simplify_debts, inputs, payments, memberIds);
 
-  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? "Former member";
+  const left: PersonWhoLeft[] = gone ?? [];
+  const nameOf = (id: string) => members.find((m) => m.id === id)?.name ?? left.find((p) => p.id === id)?.name ?? "Former member";
   const youOr = (id: string) => (id === user.id ? "You" : nameOf(id));
   // The same in the middle of a sentence: "Added by you".
   const youMid = (id: string) => (id === user.id ? "you" : nameOf(id));
 
-  return { user, group, members, expenses, payments, balances, transfers, nameOf, youOr, youMid };
+  return { user, group, members, expenses, payments, balances, transfers, left, nameOf, youOr, youMid };
 }
 
 export type GroupData = NonNullable<Awaited<ReturnType<typeof tryLoadGroup>>>;

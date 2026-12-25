@@ -178,6 +178,9 @@ export type Database = {
       };
       stop_repeating: { Args: { eid: string }; Returns: boolean }; // these two: migration 20261222100000
       former_members: { Args: { gid: string }; Returns: { id: string; name: string }[] };
+      // these two: migration 20261225100000
+      people_who_left: { Args: { gid: string }; Returns: { id: string; name: string; left_at: string | null; expenses: number; payments: number; settled: boolean }[] };
+      hand_over: { Args: { gid: string; from_id: string; to_id: string }; Returns: undefined };
       materialize_recurring: { Args: { gid: string }; Returns: number };
       set_group_time_zone: { Args: { gid: string; tz: string }; Returns: boolean }; // migration 20261222160000
       is_group_member: { Args: { gid: string }; Returns: boolean };

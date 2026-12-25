@@ -85,6 +85,12 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   `claim_standin(sid)`: moves shares (summed if both on an expense), expenses, payments (drops payments between the two),
   comments, activity, `split_details` ids, then deletes the stand-in. `log_activity` is muted during the move
   (`splitwise.quiet`) and one `standin_claimed` entry is written.
+- **Hand over** (Brian, 2026-12-25: "both places"): what is logged for someone who LEFT moves to a member or a new name, so old
+  expenses can be edited and deleted again. Group settings > People who left (`#left`), and on an expense when Delete is refused
+  (`ActionButton`'s `ifLeft`). One sheet: `src/app/groups/hand-over.tsx`; action `handOver` in `standin-actions.ts`. SQL
+  `supabase/migrations/20261225100000_hand_over.sql`: `people_who_left(gid)` (names, counts, settled) and `hand_over(gid, from, to)`.
+  **Until Brian has run that SQL the buttons don't show** and people who left are "Former member", as before. Comments, "Added by"
+  and activity keep the old name. Someone who wasn't settled up (old data) can only be taken over by yourself.
 - SQL: `supabase/migrations/20261115120000_name_only_accounts.sql` and `20261115130000_standins.sql` (both run in
   production 2026-11-15, mirrored in schema.sql). The nightly cleanup also removes test accounts after 1 day
   (`claude-e2e-*@example.com`, name-only "E2E *"), and stand-ins (1 day) and name-only accounts (30 days) that are in no
