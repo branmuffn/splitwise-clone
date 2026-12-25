@@ -98,7 +98,12 @@ export function OfflineBar() {
       await onlyHere(false, async () => {
         for (const item of myQueue()) { // read again here: another window may have sent some meanwhile
           if (item.error || (later.current.get(item.id) ?? 0) > Date.now()) continue;
-          const r = await send(item);
+          let r;
+          try { r = await send(item); }
+          catch (e) {
+            if (isNetworkError(e) || unstable_isUnrecognizedActionError(e)) throw e;
+            continue; // the site stumbled over this one: it stays and is tried again, and the ones after it still go (2026-12-24)
+          }
           if (settle(item, r)) n++;
           if ("conflict" in r) break;
         }

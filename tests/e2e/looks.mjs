@@ -72,6 +72,13 @@ await step('left', async () => { // Brian 2026-12-24: no deleting what someone w
   r = await S.click(`/join/${code}`, 'Join[^<]*'); check('Sam is back with the same link', r.url.pathname === g, r.url.href);
   await del(); await p.waitForURL((u) => u.pathname === g, { timeout: 15000 }); check(`${which}: once they are back, it can be deleted`, true); await p.close();
 });
+await step('queue', async () => { // 2026-12-24: one the site stumbles over must not hold back the ones behind it
+  const p = await light.newPage(); let hit = 0; await p.route('**/groups/**', async (q) => { if (q.request().method() === 'POST' && (q.request().postData() || '').includes('Stumbles')) { hit++; await q.fulfill({ status: 500, body: 'no' }); } else await q.continue(); });
+  await p.goto(L + g); await p.waitForTimeout(800);
+  await p.evaluate(([gid, a, d]) => { const one = (description) => ({ id: crypto.randomUUID(), groupId: gid, expenseId: null, base: null, at: Date.now(), summary: { description, amount: '10.00', currency: 'USD' }, entries: Object.entries({ description, amount: '10.00', currency: 'USD', paid_by: a, category: 'general', expense_date: '2026-12-20', notes: '', split_type: 'equal', repeat_interval: 'none', [`include_${a}`]: 'on', [`include_${d}`]: 'on' }) }); localStorage.setItem('st-off-queue', JSON.stringify([one('Stumbles'), one('Goes through')])); window.dispatchEvent(new Event('st-offline-queue')); window.dispatchEvent(new Event('st-send-now')); }, [g.split('/').pop(), id[alex], id[dana]]);
+  const names = () => p.evaluate(() => JSON.parse(localStorage.getItem('st-off-queue') || '[]').map((x) => x.summary.description).join()); for (let i = 0; i < 40 && (await names()) !== 'Stumbles'; i++) await p.waitForTimeout(400);
+  check(`${which}: a stuck expense stays, the one behind it is sent`, hit > 0 && (await names()) === 'Stumbles', `${hit} ${await names()}`); await p.evaluate(() => localStorage.removeItem('st-off-queue')); await p.close();
+});
 if (process.env.BOOM) await step('T5', async () => {
   const p = await light.newPage(); await p.goto(L + process.env.BOOM); await p.locator('text=Something went wrong on this page').waitFor({ timeout: 10000 }); await p.waitForTimeout(1500); const t = await p.locator('body').innerText(); check(`${which}: T5 a broken page keeps the green bar and has two ways on`, /Sign out/.test(t) && /Try again/.test(t) && /Go to your groups/.test(t), t.slice(0, 200)); await shot(p, 'T5'); await p.locator('text=Go to your groups').tap(); await p.waitForURL((u) => u.pathname === '/'); await p.locator('text=Your groups').first().waitFor({ state: 'attached', timeout: 9000 }); await p.close();
 });
