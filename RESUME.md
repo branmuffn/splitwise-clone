@@ -8,7 +8,7 @@ A plain-language guide to stopping, restarting, and finding everything for the S
 
 | Part | What it is | Link / location | When you'll need it |
 |---|---|---|---|
-| **This folder** | All the code, plus your Supabase keys in `.env.local` | `~/Projects/splitwise-clone` on the M14 | Every time. Always start Claude here. |
+| **This folder** | All the code, plus your Supabase keys in `.env.local` | `~/Projects/split-tea` on the M14 | Every time. Always start Claude here. |
 | **GitHub** | A backup of the code. Pushing to it publishes the site | https://github.com/branmuffn/split-tea | Rarely. Claude pushes for you. |
 | **Vercel** | Hosts the live website | https://split-tea.vercel.app (dashboard: https://vercel.com, project `split-tea`) | Only if a deploy fails or you change settings. |
 | **Supabase** | Database, logins, receipt photos, live updates | https://supabase.com/dashboard, project `tvtlsgeenqftstbqhotv` | When Claude asks you to run SQL or change a setting. |
@@ -51,7 +51,7 @@ select public.cleanup_old_demo_accounts();
 1. Open **Terminal**.
 2. Run:
    ```
-   cd ~/Projects/splitwise-clone
+   cd ~/Projects/split-tea
    claude
    ```
    Starting in this folder is what makes Claude automatically read `CLAUDE.md`, the project's
@@ -109,8 +109,8 @@ delete from auth.users where email like 'claude-e2e-%@example.com';
 1. Install Node.js and Claude Code.
 2. Run:
    ```
-   git clone https://github.com/branmuffn/split-tea.git splitwise-clone
-   cd splitwise-clone
+   git clone https://github.com/branmuffn/split-tea.git
+   cd split-tea
    npm install
    ```
 3. Create a file named `.env.local` in that folder with these two lines (the values are in
