@@ -2,9 +2,11 @@
 
 import { notOwedAnymore } from "@/lib/balances";
 import { dateError } from "@/lib/dates";
+import { cantDeleteMessage } from "@/lib/expense-input";
 import { tryLoadGroup } from "@/lib/group-data";
 import { createClient } from "@/lib/supabase/server";
 import { decimalsHint, isCurrency, parseAmount, shownCode } from "@/lib/money";
+import { whoLeft } from "@/lib/save-expense";
 import type { FormState } from "@/app/auth/actions";
 import { go } from "@/lib/go";
 
@@ -70,6 +72,9 @@ export async function recordPayment(groupId: string, _prev: FormState, formData:
 
 export async function deletePayment(groupId: string, paymentId: string): Promise<FormState> {
   const supabase = await createClient();
+  const { data: row } = await supabase.from("payments").select("from_user, to_user").eq("id", paymentId).eq("group_id", groupId).maybeSingle();
+  const left = row && (await whoLeft(supabase, groupId, [row.from_user, row.to_user]));
+  if (left) return { error: cantDeleteMessage("payment", left.names) };
   const { data, error } = await supabase.from("payments").delete().eq("id", paymentId).eq("group_id", groupId).select("id");
   if (error) return { error: error.message };
   if (!data?.length) return { error: "Payment not found." };

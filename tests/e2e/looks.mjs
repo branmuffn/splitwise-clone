@@ -62,8 +62,15 @@ await step('T4', async () => {
 });
 await step('T6', async () => {
   const c = await b.newContext({ viewport: size, hasTouch: true }), p = await c.newPage(); await p.goto(L + '/login'); await p.getByText('Try the demo first').click(); await p.waitForURL(/\/groups\//, { timeout: 60000 });
-  await p.goto(`${L}/join/${code}`); await p.waitForTimeout(600); await shot(p, 'T6'); await p.fill('#name', `E2E Joe ${run}`); await p.locator('button:has-text("Join with your own name")').tap(); await p.waitForURL((u) => u.pathname === g, { timeout: 20000 }); await p.waitForTimeout(800);
-  const t = await p.locator('body').innerText(); check(`${which}: T6 one tap leaves the demo and joins with the typed name`, t.includes(`E2E Joe ${run}`) && !/Demo account|demo account/.test(t), t.slice(0, 300)); await c.close();
+  await p.goto(`${L}/join/${code}`); await p.waitForTimeout(600); await shot(p, 'T6'); await p.fill('#name', `E2E Joe ${run}`); await p.locator('button:has-text("Join with your own name")').tap(); await p.waitForURL((u) => u.pathname === g, { timeout: 20000 }); await p.locator('text=You joined the group').first().waitFor({ timeout: 20000 }).catch(() => {}); await p.locator('summary:has-text("Everyone")').first().tap().catch(() => {}); await p.waitForTimeout(300);
+  const t = await p.locator('body').innerText(); check(`${which}: T6 one tap leaves the demo and joins with the typed name`, t.includes(`E2E Joe ${run}`) && !/Demo account|demo account/.test(t), t.slice(0, 1200).replaceAll("\n", " | ")); await c.close();
+});
+await step('left', async () => { // Brian 2026-12-24: no deleting what someone who left was part of, until they are back
+  const p = await light.newPage(); const del = async () => { await p.goto(L + boat); await p.waitForTimeout(800); await p.locator('main button:text-is("Delete")').first().tap(); await p.waitForTimeout(400); const yes = p.locator('[role=dialog] button:has-text("Delete"), [role=alertdialog] button:has-text("Delete"), dialog button:has-text("Delete")'); if (await yes.count()) await yes.last().tap(); };
+  p.on('dialog', (d) => d.accept());
+  await del(); await p.locator(`text=${sam} left the group, so this expense can't be deleted`).waitFor({ timeout: 15000 }); check(`${which}: an old expense with someone who left stays, and says why`, true); await shot(p, 'left');
+  r = await S.click(`/join/${code}`, 'Join[^<]*'); check('Sam is back with the same link', r.url.pathname === g, r.url.href);
+  await del(); await p.waitForURL((u) => u.pathname === g, { timeout: 15000 }); check(`${which}: once they are back, it can be deleted`, true); await p.close();
 });
 if (process.env.BOOM) await step('T5', async () => {
   const p = await light.newPage(); await p.goto(L + process.env.BOOM); await p.locator('text=Something went wrong on this page').waitFor({ timeout: 10000 }); await p.waitForTimeout(1500); const t = await p.locator('body').innerText(); check(`${which}: T5 a broken page keeps the green bar and has two ways on`, /Sign out/.test(t) && /Try again/.test(t) && /Go to your groups/.test(t), t.slice(0, 200)); await shot(p, 'T5'); await p.locator('text=Go to your groups').tap(); await p.waitForURL((u) => u.pathname === '/'); await p.locator('text=Your groups').first().waitFor({ state: 'attached', timeout: 9000 }); await p.close();

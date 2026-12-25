@@ -53,6 +53,14 @@ export async function formerPeople(db: Db, groupId: string, ids: string[]): Prom
   const { data } = await db.rpc("former_members", { gid: groupId });
   return (data ?? []).filter((p) => ids.includes(p.id)).map((p) => ({ id: p.id, name: p.name }));
 }
+// Who of these people isn't in the group any more: null when everyone is (or when it can't be read, then the database decides).
+export async function whoLeft(db: Db, groupId: string, ids: string[]): Promise<{ names?: string } | null> {
+  const { data: here } = await db.from("group_members").select("user_id").eq("group_id", groupId);
+  const gone = here?.length ? [...new Set(ids)].filter((id) => !here.some((m) => m.user_id === id)) : [];
+  if (gone.length === 0) return null;
+  const names = await formerNames(db, groupId, gone);
+  return { names: names.length === gone.length ? joinAnd(names) : undefined };
+}
 const formerNames = async (db: Db, groupId: string, ids: string[]) => (await formerPeople(db, groupId, ids)).map((p) => p.name);
 
 export async function saveExpenseCore(

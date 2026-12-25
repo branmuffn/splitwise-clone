@@ -227,4 +227,7 @@ export const leftNotice = (payer: boolean, who?: string): [string, string] => pa
   : [`${who || "Someone in this expense"} left the group.`, "The amount, payer and split stay as they are. You can still change the title, category, date and notes."];
 export const moneyLockedMessage = (who?: string) =>
   `${who || "Someone in this expense"} left this group, so the amount, payer and split can't be changed. You can still change the title, category, date and notes.`;
+// They were settled up when they left. Without this expense or payment they no longer are, and nobody could pay them (Brian, 2026-12-24).
+export const cantDeleteMessage = (what: "expense" | "payment", who?: string) =>
+  `${who || `Someone in this ${what}`} left the group, so this ${what} can't be deleted: it would leave a debt nobody can settle. If they join again with the group's link, it can.`;
 export const cantRepeatMessage = (who?: string) => `${who || "Someone in this expense"} left this group, so this expense can't repeat.`;

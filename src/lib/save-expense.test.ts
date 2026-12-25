@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { isTemporary, saveExpenseCore, type Db } from "./save-expense.ts";
+import { cantDeleteMessage } from "./expense-input.ts";
+import { isTemporary, saveExpenseCore, whoLeft, type Db } from "./save-expense.ts";
 
 const [A, B, C, G, E] = ["a", "b", "c", "1", "e"].map((x) => `00000000-0000-4000-8000-${x.padStart(12, "0")}`);
 const BASE = "2026-12-20T10:00:00.123456+00:00", NEWER = "2026-12-20T11:00:00.5+00:00";
@@ -187,4 +188,14 @@ test("an expense with someone who left can't start repeating", async () => {
 test("a title change that loses the race shows both versions too", async () => {
   const f = fake({ expense: left(), raced: true });
   assert.ok("conflict" in (await save(f, { description: "x", amount: "90.00" })));
+});
+
+// Brian 2026-12-24: deleting an old expense or payment with someone who left would leave a debt nobody can settle
+test("who left: named when known, nobody while everyone is here", async () => {
+  const db = (f: ReturnType<typeof fake>) => f.db;
+  assert.equal(await whoLeft(db(fake({ expense: null })), G, [A, B]), null);
+  assert.deepEqual(await whoLeft(db(fake({ expense: null, former: [{ id: C, name: "Cal" }] })), G, [A, C, C]), { names: "Cal" });
+  assert.deepEqual(await whoLeft(db(fake({ expense: null })), G, [C]), { names: undefined });
+  assert.match(cantDeleteMessage("expense", "Cal"), /^Cal left the group, so this expense can't be deleted/);
+  assert.match(cantDeleteMessage("payment"), /^Someone in this payment left the group/);
 });

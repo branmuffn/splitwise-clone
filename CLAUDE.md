@@ -218,6 +218,8 @@ Deploy = `git push` (Vercel builds `main`). Manual fallback: `npx vercel --prod 
   the finger (`:active` in `globals.css`), and a tapped link stays dimmed (`data-going`, `tapScript` in `layout.tsx`) until its page is
   there. A new button that saves something shows its own word ("Saving…", `useSafeAction`). Money is only shown once the server has
   it; a comment stands there at once ("Sending…") and goes back into the box if it fails. Test: `tests/e2e/taps.mjs`.
+- Someone left (Brian, 2026-12-24): an expense or payment they were part of can't be deleted (`whoLeft`, `cantDeleteMessage`), because they were settled
+  up and would owe or be owed again. Money edits were already refused. Joining again with the same account opens everything. Test: `looks.mjs`.
 - **Few trips:** a page starts all its reads at once (`first = read()` in `group-data.ts`, `friend-data.ts`, `app/page.tsx`) while the
   repeating expenses that have come due are added, and reads again only if there were any. `getCurrentUser` is one trip per page
   (`cache`). Long lists of links have `prefetch={false}`: each page loaded ahead is two requests, and only a few run at once.
