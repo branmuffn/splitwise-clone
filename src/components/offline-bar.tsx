@@ -15,7 +15,7 @@ import { Chevron } from "./ui";
 // says what's going on; a tap folds it to a thin "📴 Offline" band (remembered) that's still easy to see at a glance.
 // Back online it turns green for 3 s and sends what was saved on this phone. When an edit clashes with someone else's
 // change, both versions are shown and the person picks one (never overwritten on its own).
-// 2026-12-22: a page the service worker answered with its kept copy (no connection, or the site took over 4 s) shows this
+// 2026-12-22: a page the service worker answered with its kept copy (no connection, or the site took over 0.8 s) shows this
 // strip with the time of that copy until fresh data has replaced it, so an old balance never looks current.
 const FOLD = "st-off-fold";
 const RELOADED = "st-reloaded"; // when this window last reloaded itself for an app update

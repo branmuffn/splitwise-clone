@@ -55,9 +55,9 @@ function phone() {
       }
       p.now = end; await tick(); await tick();
     },
-    open(path: string) {
+    open(path: string, cache = "default") {
       const out: { answer?: Promise<Response> } = {};
-      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "navigate", headers: new Headers() }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: (x: Promise<unknown>) => { later.push(x); } });
+      listeners.fetch({ request: { url: SITE + path, method: "GET", mode: "navigate", cache, headers: new Headers() }, respondWith: (r: Promise<Response>) => { out.answer = Promise.resolve(r); }, waitUntil: (x: Promise<unknown>) => { later.push(x); } });
       return out.answer;
     },
     // A tap on a link inside the app: Next asks for the page's data. ahead: Next loading it before anyone taps.
@@ -131,6 +131,32 @@ test("H7: a slow answer shows the kept copy (marked), and is kept for next time"
   await p.settle();
   p.site = down;
   assert.match(await (await p.open("/groups/1"))!.text(), /thursday/);
+});
+
+// Brian, 2026-12-26: "why does split tea load so slowly". From China a page took seconds while its copy lay ready.
+test("the kept copy shows after 0.8 s, and one slow page doesn't count as offline", async () => {
+  const p = phone();
+  p.site = html("monday");
+  await (await p.open("/groups/1"))!.text(); await p.settle();
+  let answer!: (r: Response) => void;
+  p.site = () => new Promise((ok) => { answer = ok; });
+  const shown = p.open("/groups/1")!;
+  await p.wait(700); assert.equal(await done(shown), undefined);
+  await p.wait(200); assert.match(await (await done(shown))!.text(), /monday/);
+  const t = p.tap("/groups/1?_rsc=a", false, "/"); await p.wait(2000); assert.equal(await done(t), undefined); // still gets its 4 seconds
+  answer(new Response("data")); assert.equal(await (await done(t))!.text(), "data");
+});
+
+test("right after saving, or loading the page again by hand, the fresh page gets 4 seconds", async () => {
+  for (const [path, cache] of [["/groups/1?paid=1", "default"], ["/groups/1", "no-cache"], ["/groups/1", "reload"]]) {
+    const p = phone();
+    p.site = html("before");
+    await (await p.open("/groups/1"))!.text(); await p.settle();
+    p.site = never;
+    const shown = p.open(path, cache)!;
+    await p.wait(3900); assert.equal(await done(shown), undefined, path + cache);
+    await p.wait(200); assert.match(await (await done(shown))!.text(), /before/);
+  }
 });
 
 test("H7: a slow page that was never kept gets more time before 'not saved on this phone'", async () => {

@@ -1,6 +1,6 @@
 // Split Tea offline copy (Brian, 2026-12-20: "offline versions"). Registered by src/components/offline-bar.tsx.
-// - Pages: always asked from the site first (fresh data, as before). If nothing answers within 4 s, the copy of that
-//   page kept from the last visit is shown, marked with when it was kept (<html data-st-kept="time">, read by the offline
+// - Pages: always asked from the site first. If it isn't here within 0.8 s (2026-12-26, "why does it load so slowly": it was
+//   4 s), the copy of that page kept from the last visit is shown and fetches the fresh one behind it, marked with when it was kept (<html data-st-kept="time">, read by the offline
 //   strip); the late answer is still kept for next time. Without a kept copy it waits 15 s, then shows a short note.
 // - Taps inside the app aren't page loads, so the page asks for those to be kept too (message "keep", 2026-12-22).
 // - App files (/_next/static/...): kept once, they never change.
@@ -98,14 +98,21 @@ async function data(req, u) {
   return got || Response.error();
 }
 
-async function page(net, u) {
+// Right after saving something, or when the person loads the page again, an older copy would look wrong: those wait longer.
+function patience(req, u) {
+  const said = NOTICES.some((n) => new URL(u).searchParams.has(n));
+  return said || req.cache === "reload" || req.cache === "no-cache" ? 4000 : 800;
+}
+
+async function page(net, u, first = 800) {
   const answer = net.then((r) => { mark(false); return { r }; }, () => { mark(true); return { r: null }; }); // r null: nothing got through
-  let got = await Promise.race([answer, after(dead() ? 600 : 4000)]);
-  if (!got) mark(true);
+  const asked = Date.now(), was = dead();
+  const silent = Promise.race([answer, after(4000)]).then((x) => { if (!x && lastAnswer < asked) mark(true); }); // slow is not dead: that takes 4 seconds
+  let got = await Promise.race([answer, after(was ? 600 : first)]);
   if (got && got.r) return got.r;
   const copy = await kept(u);
   if (copy) return copy;
-  if (!got) got = await Promise.race([answer, after(11000)]);
+  if (!got) got = await Promise.race([answer, silent.then(() => after(11000))]);
   return (got && got.r) || new Response(NOT_SAVED, { status: 200, headers: { "content-type": "text/html; charset=utf-8", "x-st-offline": "1" } });
 }
 
@@ -143,7 +150,7 @@ self.addEventListener("fetch", (e) => {
     const net = fetch(e.request, { signal: stop.signal }).then((r) => { if (isPage(r)) copy = r.clone(); return r; });
     after(20000).then(() => { if (!copy) stop.abort(); });
     e.waitUntil(net.then(() => copy && keep(u, copy, g)).catch(() => {}));
-    e.respondWith(page(net, u));
+    e.respondWith(page(net, u, patience(e.request, u)));
   }
   // Everything else (page data for in-app links, Supabase...) goes to the network as before. With no connection, an
   // in-app link falls back to a normal page load, which the kept copy above answers.
